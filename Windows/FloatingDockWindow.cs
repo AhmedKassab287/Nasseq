@@ -44,6 +44,10 @@ internal sealed class FloatingDockWindow : Window
     private int _lastWidthPx;
     private int _lastHeightPx;
     private int _lastCornerPx;
+    private int _lastWorkL;
+    private int _lastWorkT;
+    private int _lastWorkW;
+    private int _lastWorkH;
     private readonly Action<GlassTheme> _onThemeChanged;
     private readonly Action<AppLanguage> _onLangChanged;
 
@@ -263,10 +267,14 @@ internal sealed class FloatingDockWindow : Window
         DockVisualStyle style = Enum.TryParse<DockVisualStyle>(cfg.DockVisualStyle, out var s) ? s : DockVisualStyle.FloatingCapsule;
         bool isVertical = pos is DockPosition.Left or DockPosition.Right;
 
-        NativeMethods.GetMonitorWorkArea(
+        NativeMethods.GetDockSafeWorkArea(
             pos == DockPosition.Free ? _handle : 0,
             useCursorIfZero: false,
             out int areaL, out int areaT, out int areaW, out int areaH);
+        _lastWorkL = areaL;
+        _lastWorkT = areaT;
+        _lastWorkW = areaW;
+        _lastWorkH = areaH;
         double scale = Math.Max(96u, NativeMethods.GetDpiForWindow(_handle)) / 96.0;
 
         int totalItems = 3 + cfg.DockApps.Count;
@@ -492,7 +500,7 @@ internal sealed class FloatingDockWindow : Window
         if (pos == DockPosition.Free)
             return;
 
-        NativeMethods.GetPrimaryWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
+        NativeMethods.GetPrimaryDockSafeWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
         int areaR = areaL + areaW;
         int areaB = areaT + areaH;
         var cur = AppWindow.Position;
@@ -806,7 +814,7 @@ internal sealed class FloatingDockWindow : Window
                 _isDragging = true;
             }
 
-            NativeMethods.GetMonitorWorkArea(_handle, useCursorIfZero: true, out int mL, out int mT, out int mW, out int mH);
+            NativeMethods.GetDockSafeWorkArea(_handle, useCursorIfZero: true, out int mL, out int mT, out int mW, out int mH);
             int targetX = Math.Clamp(_dragStartWindowPos.X + dx, mL + 8, Math.Max(mL + 8, mL + mW - _lastWidthPx - 8));
             int targetY = Math.Clamp(_dragStartWindowPos.Y + dy, mT + 8, Math.Max(mT + 8, mT + mH - _lastHeightPx - 8));
             AppWindow.Move(new PointInt32(targetX, targetY));
@@ -824,7 +832,7 @@ internal sealed class FloatingDockWindow : Window
         try { _root.ReleasePointerCapture(pointer); } catch { }
         if (was)
         {
-            NativeMethods.GetMonitorWorkArea(_handle, useCursorIfZero: true, out int areaL, out int areaT, out int areaW, out int areaH);
+            NativeMethods.GetDockSafeWorkArea(_handle, useCursorIfZero: true, out int areaL, out int areaT, out int areaW, out int areaH);
             var pos = AppWindow.Position;
             int clampedX = Math.Clamp(pos.X, areaL + 8, Math.Max(areaL + 8, areaL + areaW - _lastWidthPx - 8));
             int clampedY = Math.Clamp(pos.Y, areaT + 8, Math.Max(areaT + 8, areaT + areaH - _lastHeightPx - 8));
@@ -845,6 +853,17 @@ internal sealed class FloatingDockWindow : Window
     {
         if (!AppWindow.IsVisible)
             return;
+
+        DockPosition curPos = Enum.TryParse<DockPosition>(AppSettings.Current.DockPosition, out var dp) ? dp : DockPosition.Bottom;
+        NativeMethods.GetDockSafeWorkArea(
+            curPos == DockPosition.Free ? _handle : 0,
+            useCursorIfZero: false,
+            out int wl, out int wt, out int ww, out int wh);
+        if (wl != _lastWorkL || wt != _lastWorkT || ww != _lastWorkW || wh != _lastWorkH)
+        {
+            RebuildDock();
+            return;
+        }
 
         var openProcs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (WindowEntry win in WindowCatalog.GetOpenWindows())

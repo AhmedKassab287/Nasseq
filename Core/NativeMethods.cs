@@ -749,6 +749,94 @@ internal static class NativeMethods
         height = 1032;
     }
 
+    /// <summary>
+    /// Returns the monitor work area while also reserving the Windows Taskbar strip
+    /// when Windows Taskbar Auto-Hide is active, so bottom-docked Nasseq bars and grid zones
+    /// never collide with the popping Windows Taskbar.
+    /// </summary>
+    internal static void GetDockSafeWorkArea(nint hwnd, bool useCursorIfZero, out int left, out int top, out int width, out int height)
+    {
+        const uint MonitorDefaultToNearest = 2;
+        const uint MonitorDefaultToPrimary = 1;
+        nint hMon = 0;
+        if (hwnd != 0)
+            hMon = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
+        if (hMon == 0 && useCursorIfZero && GetCursorPos(out var pt))
+            hMon = MonitorFromPoint(pt, MonitorDefaultToNearest);
+        if (hMon == 0)
+            hMon = MonitorFromPoint(new Win32Point { X = 0, Y = 0 }, MonitorDefaultToPrimary);
+
+        var mi = new MonitorInfo { cbSize = Marshal.SizeOf<MonitorInfo>() };
+        if (hMon == 0 || !GetMonitorInfo(hMon, ref mi))
+        {
+            GetPrimaryWorkArea(out left, out top, out width, out height);
+            return;
+        }
+
+        int workL = mi.rcWork.Left;
+        int workT = mi.rcWork.Top;
+        int workR = mi.rcWork.Right;
+        int workB = mi.rcWork.Bottom;
+
+        try
+        {
+            var abdState = new AppBarData { cbSize = Marshal.SizeOf<AppBarData>() };
+            bool osAutoHide = (SHAppBarMessage(4 /* ABM_GETSTATE */, ref abdState).ToUInt64() & 1UL) != 0;
+            bool appAutoHide = string.Equals(AppSettings.Current.TaskbarStyle, nameof(TaskbarStyleMode.AutoHide), StringComparison.OrdinalIgnoreCase);
+
+            if (osAutoHide || appAutoHide)
+            {
+                nint tray = FindWindow("Shell_TrayWnd", null);
+                double tbScale = Math.Max(96u, tray != 0 ? GetDpiForWindow(tray) : 96u) / 96.0;
+                int minThick = (int)Math.Round(48 * tbScale);
+                int maxThick = (int)Math.Round(96 * tbScale);
+
+                var abdPos = new AppBarData { cbSize = Marshal.SizeOf<AppBarData>(), hWnd = tray };
+                if (SHAppBarMessage(5 /* ABM_GETTASKBARPOS */, ref abdPos) != 0)
+                {
+                    bool sameMonitor =
+                        abdPos.rc.Right > mi.rcMonitor.Left && abdPos.rc.Left < mi.rcMonitor.Right &&
+                        abdPos.rc.Bottom > mi.rcMonitor.Top && abdPos.rc.Top < mi.rcMonitor.Bottom;
+                    if (sameMonitor)
+                    {
+                        int rawThick = (abdPos.uEdge is 1 or 3)
+                            ? (abdPos.rc.Bottom - abdPos.rc.Top)
+                            : (abdPos.rc.Right - abdPos.rc.Left);
+                        int thick = Math.Clamp(rawThick > 0 ? rawThick : minThick, minThick, maxThick);
+                        switch (abdPos.uEdge)
+                        {
+                            case 0: // Left
+                                workL = Math.Max(workL, mi.rcMonitor.Left + thick);
+                                break;
+                            case 1: // Top
+                                workT = Math.Max(workT, mi.rcMonitor.Top + thick);
+                                break;
+                            case 2: // Right
+                                workR = Math.Min(workR, mi.rcMonitor.Right - thick);
+                                break;
+                            default: // 3 = Bottom
+                                workB = Math.Min(workB, mi.rcMonitor.Bottom - thick);
+                                break;
+                        }
+                    }
+                }
+                else
+                {
+                    workB = Math.Min(workB, mi.rcMonitor.Bottom - minThick);
+                }
+            }
+        }
+        catch { }
+
+        left = workL;
+        top = workT;
+        width = Math.Max(320, workR - workL);
+        height = Math.Max(240, workB - workT);
+    }
+
+    internal static void GetPrimaryDockSafeWorkArea(out int left, out int top, out int width, out int height)
+        => GetDockSafeWorkArea(0, useCursorIfZero: false, out left, out top, out width, out height);
+
     internal static void GetCursorWorkArea(out int left, out int top, out int width, out int height)
     {
         if (GetCursorPos(out var pt))

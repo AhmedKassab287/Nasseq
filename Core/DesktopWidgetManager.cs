@@ -169,7 +169,7 @@ internal sealed class DesktopWidgetManager
         IReadOnlyList<WidgetId> ids,
         string? dockPosition = null)
     {
-        NativeMethods.GetPrimaryWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
+        NativeMethods.GetPrimaryDockSafeWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
         nint tray = NativeMethods.FindWindow("Shell_TrayWnd", null);
         double dpi = NativeMethods.GetDpiForWindow(tray);
         double scale = Math.Max(96.0, dpi > 0 ? dpi : 96.0) / 96.0;
@@ -252,7 +252,7 @@ internal sealed class DesktopWidgetManager
     /// </summary>
     private static Dictionary<WidgetId, (int X, int Y)> ComputeOrganizedLayout()
     {
-        NativeMethods.GetPrimaryWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
+        NativeMethods.GetPrimaryDockSafeWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
         nint tray = NativeMethods.FindWindow("Shell_TrayWnd", null);
         double dpi = NativeMethods.GetDpiForWindow(tray);
         double scale = Math.Max(96.0, dpi > 0 ? dpi : 96.0) / 96.0;

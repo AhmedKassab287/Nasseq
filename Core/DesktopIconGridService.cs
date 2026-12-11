@@ -59,7 +59,7 @@ internal static class DesktopIconGridService
         int x, int y, int widthPx, int heightPx,
         string? excludeFolderId = null, string? excludeWidgetKey = null)
     {
-        NativeMethods.GetPrimaryWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
+        NativeMethods.GetPrimaryDockSafeWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
         double scale = GetPrimaryDpiScale();
         var occupied = CollectAllOccupiedRects(scale, excludeFolderId, excludeWidgetKey, areaL, areaT, areaW, areaH);
         return IntersectsAny(occupied, x, y, widthPx, heightPx, padPx: -3);
@@ -133,7 +133,7 @@ internal static class DesktopIconGridService
         GridAnchorZone zone,
         out int x, out int y)
     {
-        NativeMethods.GetPrimaryWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
+        NativeMethods.GetPrimaryDockSafeWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
         double scale = GetPrimaryDpiScale();
         GetWorkMargins(scale, areaL, areaT, areaW, areaH, widthPx, heightPx, out int minX, out int minY, out int maxX, out int maxY);
 
@@ -159,15 +159,15 @@ internal static class DesktopIconGridService
 
     public static DesktopGridSnapshot GetGridSnapshot()
     {
-        NativeMethods.GetPrimaryWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
+        NativeMethods.GetPrimaryDockSafeWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
         double scale = GetPrimaryDpiScale();
         var (cellW, cellH) = QueryDesktopCellSize(scale);
         int stepW = Math.Max(cellW, (int)Math.Round(76 * scale));
         int stepH = Math.Max(cellH, (int)Math.Round(96 * scale));
-        int minX = areaL + (int)Math.Round(16 * scale);
-        int minY = areaT + (int)Math.Round(16 * scale);
-        int cols = Math.Max(8, (areaW - (int)Math.Round(32 * scale)) / stepW);
-        int rows = Math.Max(5, (areaH - (int)Math.Round(32 * scale)) / stepH);
+        int minX = areaL + (int)Math.Round(12 * scale);
+        int minY = areaT + (int)Math.Round(12 * scale);
+        int cols = Math.Max(8, (areaW - (int)Math.Round(24 * scale)) / stepW);
+        int rows = Math.Max(5, (areaH - (int)Math.Round(24 * scale)) / stepH);
 
         var desktopIcons = new List<PixelRect>();
         CollectDesktopIconRects(desktopIcons, scale, areaL, areaT);
@@ -196,7 +196,7 @@ internal static class DesktopIconGridService
 
     public static (int X, int Y) SnapToDesktopGrid(int rawX, int rawY, int widthPx, int heightPx)
     {
-        NativeMethods.GetPrimaryWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
+        NativeMethods.GetPrimaryDockSafeWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
         double scale = GetPrimaryDpiScale();
         var (cellW, cellH) = QueryDesktopCellSize(scale);
         GetWorkMargins(scale, areaL, areaT, areaW, areaH, widthPx, heightPx, out int minX, out int minY, out int maxX, out int maxY);
@@ -213,7 +213,7 @@ internal static class DesktopIconGridService
         FolderAnchorEdge edge,
         string? excludeFolderId = null)
     {
-        NativeMethods.GetPrimaryWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
+        NativeMethods.GetPrimaryDockSafeWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
         double scale = GetPrimaryDpiScale();
         var (cellW, cellH) = QueryDesktopCellSize(scale);
         var occupied = CollectAllOccupiedRects(scale, excludeFolderId, null, areaL, areaT, areaW, areaH);
@@ -280,8 +280,8 @@ internal static class DesktopIconGridService
         int widthPx, int heightPx,
         out int minX, out int minY, out int maxX, out int maxY)
     {
-        int marginX = (int)Math.Round(16 * scale);
-        int marginY = (int)Math.Round(16 * scale);
+        int marginX = (int)Math.Round(12 * scale);
+        int marginY = (int)Math.Round(12 * scale);
         int dockLeft = (AppSettings.Current.FloatingDockEnabled &&
             string.Equals(AppSettings.Current.DockPosition, nameof(DockPosition.Left), StringComparison.OrdinalIgnoreCase))
             ? (int)Math.Round(96 * scale) : 0;
@@ -307,7 +307,7 @@ internal static class DesktopIconGridService
         int preferredX, int preferredY,
         out int outX, out int outY)
     {
-        NativeMethods.GetPrimaryWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
+        NativeMethods.GetPrimaryDockSafeWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
         double scale = GetPrimaryDpiScale();
 
         var (cellW, cellH) = QueryDesktopCellSize(scale);

@@ -81,6 +81,8 @@ internal sealed class DesktopGridDesignerControl : Grid
     private global::Windows.Foundation.Point _pressPt;
     private int _hoverCol = -1;
     private int _hoverRow = -1;
+    private int _hoverPx = -1;
+    private int _hoverPy = -1;
     private int _hoverSpanC;
     private int _hoverSpanR;
     private bool _hoverValid;
@@ -199,6 +201,8 @@ internal sealed class DesktopGridDesignerControl : Grid
         _activeDrag = null;
         _hoverCol = -1;
         _hoverRow = -1;
+        _hoverPx = -1;
+        _hoverPy = -1;
         _hoverSpanC = 0;
         _hoverSpanR = 0;
         _hoverPreviewBox.Visibility = Visibility.Collapsed;
@@ -271,6 +275,8 @@ internal sealed class DesktopGridDesignerControl : Grid
         _activeDrag = item;
         _hoverCol = -1;
         _hoverRow = -1;
+        _hoverPx = -1;
+        _hoverPy = -1;
         _hoverSpanC = 0;
         _hoverSpanR = 0;
 
@@ -342,44 +348,48 @@ internal sealed class DesktopGridDesignerControl : Grid
         if (actualW <= 0 || actualH <= 0)
             return;
 
-        var pt = ptInfo.Position;
-        if (pt.X < 0 || pt.X > actualW || pt.Y < 0 || pt.Y > actualH)
+        var hostPt = e.GetCurrentPoint(_canvasHost).Position;
+        if (hostPt.X < 0 || hostPt.X > _canvasHost.ActualWidth ||
+            hostPt.Y < 0 || hostPt.Y > _canvasHost.ActualHeight)
         {
             ClearHoverRectOnly();
             return;
         }
 
+        var pt = ptInfo.Position;
+        double clampedX = Math.Clamp(pt.X, 0, Math.Max(0, actualW - 0.1));
+        double clampedY = Math.Clamp(pt.Y, 0, Math.Max(0, actualH - 0.1));
+
         double cw = actualW / _snap.Cols;
         double ch = actualH / _snap.Rows;
-        int col = Math.Clamp((int)(pt.X / cw), 0, _snap.Cols - 1);
-        int row = Math.Clamp((int)(pt.Y / ch), 0, _snap.Rows - 1);
+        int col = Math.Clamp((int)(clampedX / cw), 0, _snap.Cols - 1);
+        int row = Math.Clamp((int)(clampedY / ch), 0, _snap.Rows - 1);
 
-        if (col == _hoverCol && row == _hoverRow)
+        ResolvePlacementPixels(col, row, _activeDrag.PixelW, _activeDrag.PixelH, out int px, out int py, out bool insideBounds);
+        if (px == _hoverPx && py == _hoverPy && _hoverCol >= 0)
             return;
 
-        int px = _snap.MinX + col * _snap.CellW;
-        int py = _snap.MinY + row * _snap.CellH;
-
-        int maxGridX = Math.Min(_snap.AreaL + _snap.AreaW - 8, _snap.MinX + _snap.Cols * _snap.CellW);
-        int maxGridY = Math.Min(_snap.AreaT + _snap.AreaH - 8, _snap.MinY + _snap.Rows * _snap.CellH);
-        bool insideBounds = px >= _snap.MinX &&
-                            py >= _snap.MinY &&
-                            px + _activeDrag.PixelW <= maxGridX &&
-                            py + _activeDrag.PixelH <= maxGridY;
         // Pure in-memory PixelRect loop (0 Win32 calls!); -3px tolerance lets adjacent grid-aligned folders sit side-by-side.
         bool collides = DesktopIconGridService.IntersectsAny(_dragOccupied, px, py, _activeDrag.PixelW, _activeDrag.PixelH, padPx: -3);
         bool valid = insideBounds && !collides;
 
-        int spanCols = Math.Max(1, (int)Math.Ceiling(_activeDrag.PixelW / (double)_snap.CellW));
-        int spanRows = Math.Max(1, (int)Math.Ceiling(_activeDrag.PixelH / (double)_snap.CellH));
+        int startC = Math.Clamp((px - _snap.MinX) / Math.Max(1, _snap.CellW), 0, _snap.Cols - 1);
+        int endC = Math.Clamp((int)Math.Ceiling((px + _activeDrag.PixelW - _snap.MinX) / (double)Math.Max(1, _snap.CellW)), startC + 1, _snap.Cols);
+        int startR = Math.Clamp((py - _snap.MinY) / Math.Max(1, _snap.CellH), 0, _snap.Rows - 1);
+        int endR = Math.Clamp((int)Math.Ceiling((py + _activeDrag.PixelH - _snap.MinY) / (double)Math.Max(1, _snap.CellH)), startR + 1, _snap.Rows);
+        int spanCols = endC - startC;
+        int spanRows = endR - startR;
 
-        double scaleX = actualW / Math.Max(1, _snap.Cols * _snap.CellW);
-        double scaleY = actualH / Math.Max(1, _snap.Rows * _snap.CellH);
+        GetUsableCanvasSpan(out double spanW, out double spanH, out _, out _);
+        double scaleX = actualW / spanW;
+        double scaleY = actualH / spanH;
 
-        _hoverPreviewBox.Width = Math.Max(24, _activeDrag.PixelW * scaleX);
-        _hoverPreviewBox.Height = Math.Max(20, _activeDrag.PixelH * scaleY);
-        Canvas.SetLeft(_hoverPreviewBox, col * cw);
-        Canvas.SetTop(_hoverPreviewBox, row * ch);
+        double boxW = Math.Max(24, _activeDrag.PixelW * scaleX);
+        double boxH = Math.Max(20, _activeDrag.PixelH * scaleY);
+        _hoverPreviewBox.Width = boxW;
+        _hoverPreviewBox.Height = boxH;
+        Canvas.SetLeft(_hoverPreviewBox, Math.Clamp((px - _snap.MinX) * scaleX, 0, Math.Max(0, actualW - boxW)));
+        Canvas.SetTop(_hoverPreviewBox, Math.Clamp((py - _snap.MinY) * scaleY, 0, Math.Max(0, actualH - boxH)));
 
         _hoverPreviewBox.Background = valid ? PreviewOkFill : PreviewBadFill;
         _hoverPreviewBox.BorderBrush = valid ? PreviewOkEdge : PreviewBadEdge;
@@ -390,33 +400,32 @@ internal sealed class DesktopGridDesignerControl : Grid
 
         // Incremental cell repaint: ONLY update cells in previous hover or new hover!
         RestoreCellsRect(_hoverCol, _hoverRow, _hoverSpanC, _hoverSpanR);
-        _hoverCol = col;
-        _hoverRow = row;
+        _hoverCol = startC;
+        _hoverRow = startR;
+        _hoverPx = px;
+        _hoverPy = py;
         _hoverSpanC = spanCols;
         _hoverSpanR = spanRows;
         _hoverValid = valid;
-        PaintHoverCellsRect(col, row, spanCols, spanRows, valid);
+        PaintHoverCellsRect(startC, startR, spanCols, spanRows, valid);
     }
 
     private void OnCanvasPointerReleased(object sender, PointerRoutedEventArgs e)
     {
         SelectableItem? dropped = _activeDrag;
-        bool validDrop = dropped is not null && _hoverValid && _hoverCol >= 0 && _hoverRow >= 0;
-        int dropCol = _hoverCol;
-        int dropRow = _hoverRow;
+        bool validDrop = dropped is not null && _hoverValid && _hoverPx >= 0 && _hoverPy >= 0;
+        int dropPx = _hoverPx;
+        int dropPy = _hoverPy;
 
         try { _canvasHost.ReleasePointerCapture(e.Pointer); } catch { }
         CancelDrag();
 
         if (validDrop && dropped is not null)
         {
-            int px = _snap.MinX + dropCol * _snap.CellW;
-            int py = _snap.MinY + dropRow * _snap.CellH;
-
             if (dropped.IsFolder && dropped.FolderId is not null)
-                PlaceFolderRequested?.Invoke(dropped.FolderId, px, py);
+                PlaceFolderRequested?.Invoke(dropped.FolderId, dropPx, dropPy);
             else
-                PlaceWidgetRequested?.Invoke(dropped.WidgetId, px, py);
+                PlaceWidgetRequested?.Invoke(dropped.WidgetId, dropPx, dropPy);
 
             SoundService.PlayDroplet();
         }
@@ -443,10 +452,38 @@ internal sealed class DesktopGridDesignerControl : Grid
             RestoreCellsRect(_hoverCol, _hoverRow, _hoverSpanC, _hoverSpanR);
         _hoverCol = -1;
         _hoverRow = -1;
+        _hoverPx = -1;
+        _hoverPy = -1;
         _hoverSpanC = 0;
         _hoverSpanR = 0;
         _hoverValid = false;
         _hoverPreviewBox.Visibility = Visibility.Collapsed;
+    }
+
+    private void GetUsableCanvasSpan(out double spanW, out double spanH, out int maxScreenX, out int maxScreenY)
+    {
+        int edgePad = (int)Math.Round(10 * _snap.Scale);
+        maxScreenX = _snap.AreaL + _snap.AreaW - edgePad;
+        maxScreenY = _snap.AreaT + _snap.AreaH - edgePad;
+        spanW = Math.Max(Math.Max(1, _snap.Cols * _snap.CellW), maxScreenX - _snap.MinX);
+        spanH = Math.Max(Math.Max(1, _snap.Rows * _snap.CellH), maxScreenY - _snap.MinY);
+    }
+
+    private void ResolvePlacementPixels(
+        int col, int row, int pixelW, int pixelH,
+        out int px, out int py, out bool insideBounds)
+    {
+        GetUsableCanvasSpan(out _, out _, out int maxScreenX, out int maxScreenY);
+        int rawPx = _snap.MinX + col * _snap.CellW;
+        int rawPy = _snap.MinY + row * _snap.CellH;
+
+        px = col == 0 ? _snap.MinX : Math.Min(rawPx, Math.Max(_snap.MinX, maxScreenX - pixelW));
+        py = row == 0 ? _snap.MinY : Math.Min(rawPy, Math.Max(_snap.MinY, maxScreenY - pixelH));
+
+        insideBounds = px >= _snap.MinX &&
+                       py >= _snap.MinY &&
+                       px + pixelW <= maxScreenX &&
+                       py + pixelH <= maxScreenY;
     }
 
     private void RestoreCellsRect(int startC, int startR, int spanC, int spanR)
@@ -604,8 +641,9 @@ internal sealed class DesktopGridDesignerControl : Grid
         if (w <= 20 || h <= 20)
             return;
 
-        double scaleX = w / Math.Max(1, _snap.Cols * _snap.CellW);
-        double scaleY = h / Math.Max(1, _snap.Rows * _snap.CellH);
+        GetUsableCanvasSpan(out double spanW, out double spanH, out _, out _);
+        double scaleX = w / spanW;
+        double scaleY = h / spanH;
         GlassTheme theme = ThemeManager.Shared.Current;
 
         if (_snap.DockRect is { } dr)

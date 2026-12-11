@@ -18,7 +18,7 @@
     <Company>AKASS (akass.dev)</Company>
     <Authors>Ahmed Kassab (AKASS)</Authors>
     <Copyright>Copyright © 2026 Ahmed Kassab (akass.dev). All rights reserved.</Copyright>
-    <Version>1.0.4</Version>
+    <Version>1.0.5</Version>
     <ApplicationIcon>..\Assets\Branding\nasseq.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>

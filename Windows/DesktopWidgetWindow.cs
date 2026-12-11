@@ -168,7 +168,7 @@ internal sealed class DesktopWidgetWindow : Window
         (int logW, int logH) = WidgetFactory.GetDesktopLogicalSize(_id);
         string key = _id.ToString();
 
-        NativeMethods.GetPrimaryWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
+        NativeMethods.GetPrimaryDockSafeWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
 
         int targetX;
         int targetY;
@@ -177,7 +177,7 @@ internal sealed class DesktopWidgetWindow : Window
         {
             targetX = saved.X;
             targetY = saved.Y;
-            NativeMethods.GetMonitorWorkArea(_handle, useCursorIfZero: false, out int sL, out int sT, out int sW, out int sH);
+            NativeMethods.GetDockSafeWorkArea(_handle, useCursorIfZero: false, out int sL, out int sT, out int sW, out int sH);
             if (targetX < sL - 80 || targetX > sL + sW - 60 ||
                 targetY < sT - 40 || targetY > sT + sH - 60)
             {
@@ -377,7 +377,7 @@ internal sealed class DesktopWidgetWindow : Window
         if (wasDragging)
         {
             var pos = AppWindow.Position;
-            NativeMethods.GetPrimaryWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
+            NativeMethods.GetPrimaryDockSafeWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
             int finalX = Math.Clamp(pos.X, areaL + 8, Math.Max(areaL + 8, areaL + areaW - _lastWidthPx - 8));
             int finalY = Math.Clamp(pos.Y, areaT + 8, Math.Max(areaT + 8, areaT + areaH - _lastHeightPx - 8));
             string widKey = _id.ToString();

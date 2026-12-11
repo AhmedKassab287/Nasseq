@@ -138,7 +138,7 @@ internal sealed class FolderStackWindow : Window
     public void ShowAtSavedOrDefault(int slotIndex)
     {
         var (logW, logH, cornerLog) = GetLogicalDimensions(_config.Style);
-        NativeMethods.GetPrimaryWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
+        NativeMethods.GetPrimaryDockSafeWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
         double scale = Math.Max(96u, NativeMethods.GetDpiForWindow(_handle)) / 96.0;
 
         _lastWidthPx = (int)Math.Round(logW * scale);
@@ -211,7 +211,7 @@ internal sealed class FolderStackWindow : Window
         if (sizeChanged)
         {
             var pos = AppWindow.Position;
-            NativeMethods.GetPrimaryWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
+            NativeMethods.GetPrimaryDockSafeWorkArea(out int areaL, out int areaT, out int areaW, out int areaH);
             int cx = Math.Clamp(pos.X, areaL + 8, Math.Max(areaL + 8, areaL + areaW - _lastWidthPx - 8));
             int cy = Math.Clamp(pos.Y, areaT + 8, Math.Max(areaT + 8, areaT + areaH - _lastHeightPx - 8));
             if (DesktopIconGridService.HasDesktopCollision(cx, cy, _lastWidthPx, _lastHeightPx, excludeFolderId: _config.Id))
@@ -1001,7 +1001,7 @@ internal sealed class FolderDrawerWindow : Window
         _wPx = (int)Math.Round(logW * scale);
         _hPx = (int)Math.Round(logH * scale);
 
-        NativeMethods.GetMonitorWorkArea(_handle, useCursorIfZero: true, out int areaL, out int areaT, out int areaW, out int areaH);
+        NativeMethods.GetDockSafeWorkArea(_handle, useCursorIfZero: true, out int areaL, out int areaT, out int areaW, out int areaH);
         int x = Math.Clamp(parentX + (parentW - _wPx) / 2, areaL + 8, Math.Max(areaL + 8, areaL + areaW - _wPx - 8));
         int y = parentY + parentH + 8 + _hPx <= areaT + areaH
             ? parentY + parentH + 8

@@ -135,7 +135,12 @@ public partial class App : Application
             _dashboard.RefreshDesktopWidgetStates();
             _osd?.ShowToast(preset.Name, VectorIcons.LayoutGrid(15), true);
         };
-        _dashboard.TaskbarStyleChanged += mode => _taskbar?.ApplyMode(mode);
+        _dashboard.TaskbarStyleChanged += mode =>
+        {
+            _taskbar?.ApplyMode(mode);
+            _floatingDock?.RebuildDock();
+            _dashboard.RefreshCustomizeLists();
+        };
         _dashboard.DockConfigChanged += () => _floatingDock?.RebuildDock();
         _dashboard.SmartFolderPinToggled += (id, pin) => _folders?.SetFolderPinned(id, pin);
         _dashboard.SmartFolderUpdated += id => _folders?.RefreshFolder(id);
