@@ -16,6 +16,12 @@ internal static class UninstallService
 
     public static void PrepareAndSpawnCleanup(bool removeUserData)
     {
+        if (PackageEnvironment.IsPackaged)
+        {
+            try { DesktopContextMenuService.Unregister(); } catch { }
+            return;
+        }
+
         try { StartupService.SetEnabled(false); } catch { }
         try { DesktopContextMenuService.Unregister(); } catch { }
         try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false); } catch { }

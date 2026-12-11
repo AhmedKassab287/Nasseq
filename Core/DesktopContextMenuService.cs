@@ -27,8 +27,12 @@ internal static class DesktopContextMenuService
     {
         try
         {
-            string? exe = Environment.ProcessPath;
-            if (string.IsNullOrWhiteSpace(exe) || !File.Exists(exe))
+            string? exe = PackageEnvironment.IsPackaged
+                ? PackageEnvironment.GetExecutionAliasPath()
+                : Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(exe))
+                return;
+            if (!PackageEnvironment.IsPackaged && !File.Exists(exe))
                 return;
 
             string ico = Path.Combine(AppContext.BaseDirectory, "Assets", "Branding", "nasseq.ico");

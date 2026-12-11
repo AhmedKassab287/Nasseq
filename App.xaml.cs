@@ -226,6 +226,17 @@ public partial class App : Application
 
         string[] cmdArgs = Environment.GetCommandLineArgs();
         bool startInTray = Array.Exists(cmdArgs, a => a == "--tray");
+        if (PackageEnvironment.IsPackaged)
+        {
+            try
+            {
+                var actArgs = Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().GetActivatedEventArgs();
+                if (actArgs.Kind == Microsoft.Windows.AppLifecycle.ExtendedActivationKind.StartupTask)
+                    startInTray = true;
+            }
+            catch { }
+            _ = StartupService.RefreshPackagedStateAsync();
+        }
         bool openSwitcherNow = Array.Exists(cmdArgs, a => a is "--show" or "--switcher");
 
         if (openSwitcherNow)
@@ -279,7 +290,7 @@ public partial class App : Application
                 "Ctrl + Tab hotkey could not be registered automatically. Use the tray icon to open the switcher.");
         }
 
-        if (saved.AutoCheckUpdates)
+        if (saved.AutoCheckUpdates && !PackageEnvironment.IsPackaged)
         {
             _ = CheckUpdatesOnStartupAsync();
             _updateTimer = _dashboard.DispatcherQueue.CreateTimer();

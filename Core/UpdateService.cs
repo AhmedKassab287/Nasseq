@@ -47,21 +47,46 @@ internal static class UpdateService
         Http.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/vnd.github+json");
     }
 
-    public static string GetCurrentVersionString()
-    {
-        Version? v = Assembly.GetExecutingAssembly().GetName().Version;
-        return v is null ? "1.0.0" : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
-    }
+    public static string GetCurrentVersionString() => PackageEnvironment.GetCurrentVersionString();
 
     public static async Task<UpdateCheckResult> CheckForUpdatesAsync(CancellationToken cancellationToken = default)
     {
         string current = GetCurrentVersionString();
+        if (PackageEnvironment.IsPackaged)
+            return await CheckPackagedStoreAsync(current);
+
         string source = AppSettings.Current.UpdateSource;
 
         if (string.Equals(source, "MicrosoftStore", StringComparison.OrdinalIgnoreCase))
             return await CheckMicrosoftStoreAsync(current);
 
         return await CheckGitHubAsync(current, cancellationToken);
+    }
+
+    private static async Task<UpdateCheckResult> CheckPackagedStoreAsync(string current)
+    {
+        const string storeUpdatesUrl = "ms-windows-store://downloadsandupdates";
+        try
+        {
+            var ctx = global::Windows.Services.Store.StoreContext.GetDefault();
+            var updates = await ctx.GetAppAndOptionalStorePackageUpdatesAsync();
+            if (updates is { Count: > 0 })
+            {
+                return new UpdateCheckResult(
+                    true, true, current, "Store Update",
+                    Loc.Shared.UpdateChannelManagedStore,
+                    storeUpdatesUrl, null);
+            }
+            return new UpdateCheckResult(
+                true, false, current, current, string.Empty,
+                storeUpdatesUrl, null, Loc.Shared.UpdateManagedByStoreStatus);
+        }
+        catch
+        {
+            return new UpdateCheckResult(
+                true, false, current, current, string.Empty,
+                storeUpdatesUrl, null, Loc.Shared.UpdateManagedByStoreStatus);
+        }
     }
 
     private static async Task<UpdateCheckResult> CheckGitHubAsync(string current, CancellationToken cancellationToken)
@@ -182,6 +207,15 @@ internal static class UpdateService
             _stagedSetupExe = null;
             _stagedVersion = result.LatestVersion;
 
+            if (PackageEnvironment.IsPackaged)
+            {
+                string storeUri = string.IsNullOrWhiteSpace(result.ActionUrl)
+                    ? "ms-windows-store://downloadsandupdates"
+                    : result.ActionUrl;
+                Process.Start(new ProcessStartInfo(storeUri) { UseShellExecute = true });
+                return (false, true);
+            }
+
             if (string.IsNullOrWhiteSpace(result.DirectDownloadUrl))
             {
                 Process.Start(new ProcessStartInfo(result.ActionUrl) { UseShellExecute = true });
@@ -296,6 +330,9 @@ Remove-Item -Path "{{updatesRoot.Replace("\"", "\"\"")}}" -Recurse -Force -Error
 
     public static bool ApplyStagedAndRestart()
     {
+        if (PackageEnvironment.IsPackaged)
+            return false;
+
         try
         {
             if (!string.IsNullOrEmpty(_stagedCommandFile) && File.Exists(_stagedCommandFile))

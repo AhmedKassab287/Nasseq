@@ -294,6 +294,9 @@ internal sealed class Loc
     public string UpdateRepoPlaceholder => IsArabic ? "مستودع GitHub (owner/repo) أو معرّف المتجر" : "GitHub repo (owner/repo) or Store ID";
     public string UpdateChannelGitHub => IsArabic ? "القناة الرسمية التلقائية: GitHub Releases (AhmedKassab287/Nasseq)" : "Official auto-update channel: GitHub Releases (AhmedKassab287/Nasseq)";
     public string UpdateChannelStore => IsArabic ? "القناة الرسمية التلقائية: Microsoft Store" : "Official auto-update channel: Microsoft Store";
+    public string UpdateChannelManagedStore => IsArabic ? "تُدار التحديثات تلقائياً بواسطة متجر Microsoft Store" : "Updates are managed automatically by Microsoft Store";
+    public string UpdateManagedByStoreStatus => IsArabic ? "نسّق مُدار عبر متجر Microsoft Store (التحديثات تلقائية)" : "Managed via Microsoft Store (automatic updates)";
+    public string OpenStoreUpdatesBtn => IsArabic ? "تحديثات Microsoft Store" : "Microsoft Store Updates";
     public string AboutDevTitle => IsArabic ? "المطوّر والملكية الفكرية" : "DEVELOPER & COPYRIGHT";
     public string AboutDevBody => IsArabic
         ? "تطوير أحمد قصاب (AKASS) · جميع الحقوق محفوظة © 2026"

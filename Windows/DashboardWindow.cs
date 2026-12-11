@@ -941,10 +941,10 @@ internal sealed partial class DashboardWindow : Window
 
         _startupToggleTxt = CreateCenteredPillLabel(Loc.Shared.StartupToggle, useZenDots: true, fontSize: 10.5);
         _startupToggleBtn = new GlassPillButton(_startupToggleTxt, Loc.Shared.StartupToggle, 14, new Thickness(12, 0, 12, 0), height: 36);
-        _startupToggleBtn.Clicked += () =>
+        _startupToggleBtn.Clicked += async () =>
         {
             _startupEnabled = !_startupEnabled;
-            StartupService.SetEnabled(_startupEnabled);
+            await StartupService.SetEnabledAsync(_startupEnabled);
             _startupEnabled = StartupService.IsEnabled();
             ApplyTheme(ThemeManager.Shared.Current, debounceBackdrop: false);
         };
@@ -1080,9 +1080,12 @@ internal sealed partial class DashboardWindow : Window
         };
 
         var updTopRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        updTopRow.Children.Add(_updGithubBtn);
-        updTopRow.Children.Add(_updStoreBtn);
-        updTopRow.Children.Add(_updAutoBtn);
+        if (!PackageEnvironment.IsPackaged)
+        {
+            updTopRow.Children.Add(_updGithubBtn);
+            updTopRow.Children.Add(_updStoreBtn);
+            updTopRow.Children.Add(_updAutoBtn);
+        }
 
         _updChannelTxt = new TextBlock
         {
@@ -1181,7 +1184,8 @@ internal sealed partial class DashboardWindow : Window
         var aboutActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         aboutActions.Children.Add(_visitBlogBtn);
         aboutActions.Children.Add(_resetDefaultsBtn);
-        aboutActions.Children.Add(_uninstallAppBtn);
+        if (!PackageEnvironment.IsPackaged)
+            aboutActions.Children.Add(_uninstallAppBtn);
 
         var aboutRow = new Grid { ColumnSpacing = 12 };
         aboutRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1225,6 +1229,11 @@ internal sealed partial class DashboardWindow : Window
     {
         if (_updChannelTxt is null)
             return;
+        if (PackageEnvironment.IsPackaged)
+        {
+            _updChannelTxt.Text = Loc.Shared.UpdateChannelManagedStore;
+            return;
+        }
         bool isMsStore = string.Equals(AppSettings.Current.UpdateSource, "MicrosoftStore", StringComparison.OrdinalIgnoreCase);
         _updChannelTxt.Text = isMsStore ? Loc.Shared.UpdateChannelStore : Loc.Shared.UpdateChannelGitHub;
     }
@@ -1994,7 +2003,9 @@ internal sealed partial class DashboardWindow : Window
         _updGithubTxt.Text = Loc.Shared.UpdateSourceGitHub; _updGithubTxt.FontFamily = uiFont; _updGithubTxt.FontSize = AppFonts.Size(10.5, 1.5);
         _updStoreTxt.Text = Loc.Shared.UpdateSourceMsStore; _updStoreTxt.FontFamily = uiFont; _updStoreTxt.FontSize = AppFonts.Size(10.5, 1.5);
         _updAutoTxt.Text = Loc.Shared.AutoUpdateToggle; _updAutoTxt.FontFamily = uiFont; _updAutoTxt.FontSize = AppFonts.Size(10.5, 1.5);
-        _updCheckTxt.Text = Loc.Shared.CheckUpdatesBtn; _updCheckTxt.FontFamily = uiFont; _updCheckTxt.FontSize = AppFonts.Size(11, 1.5);
+        _updCheckTxt.Text = PackageEnvironment.IsPackaged ? Loc.Shared.OpenStoreUpdatesBtn : Loc.Shared.CheckUpdatesBtn;
+        _updCheckTxt.FontFamily = uiFont;
+        _updCheckTxt.FontSize = AppFonts.Size(11, 1.5);
         _updApplyQuickTxt.Text = _updateStagedReady ? Loc.Shared.RestartNowBtn : Loc.Shared.UpdateNowBtn;
         _updApplyQuickTxt.FontFamily = uiFont;
         _updApplyQuickTxt.FontSize = AppFonts.Size(11, 1.5);

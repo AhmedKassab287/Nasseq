@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:mp="http://schemas.microsoft.com/appx/manifest/phone/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap5 rescap mp">
+
+  <Identity
+    Name="AhmedKassab.Nasseq"
+    Publisher="CN=3223B7D7-BFC7-427E-9A00-AE73A217FA75"
+    Version="1.0.3.0" />
+
+  <mp:PhoneIdentity PhoneProductId="d8e4b6c1-4a7f-4e92-9f44-2c8a1f6d9b30" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
+
+  <Properties>
+    <DisplayName>Nasseq</DisplayName>
+    <PublisherDisplayName>Ahmed Kassab</PublisherDisplayName>
+    <Logo>Assets\StoreIcons\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22621.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="x-generate" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App"
+      Executable="Nasseq.exe"
+      EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Nasseq"
+        Description="Liquid-Glass Windows 11 Workspace, Circular App &amp; Media Switcher, Desktop Widgets, Smart Folders, and Floating Dock."
+        BackgroundColor="#12131A"
+        Square150x150Logo="Assets\StoreIcons\Square150x150Logo.png"
+        Square44x44Logo="Assets\StoreIcons\Square44x44Logo.png">
+        <uap:DefaultTile
+          Wide310x150Logo="Assets\StoreIcons\Wide310x150Logo.png"
+          Square310x310Logo="Assets\StoreIcons\Square310x310Logo.png" />
+        <uap:SplashScreen Image="Assets\StoreIcons\SplashScreen.png" BackgroundColor="#12131A" />
+      </uap:VisualElements>
+      <Extensions>
+        <uap5:Extension Category="windows.startupTask">
+          <uap5:StartupTask
+            TaskId="NasseqStartupTask"
+            Enabled="false"
+            DisplayName="Nasseq" />
+        </uap5:Extension>
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="Nasseq.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:AppExecutionAlias>
+            <uap5:ExecutionAlias Alias="nasseq.exe" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>
