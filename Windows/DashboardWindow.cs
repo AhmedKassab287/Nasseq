@@ -153,8 +153,8 @@ internal sealed partial class DashboardWindow : Window
     private TextBlock _updGithubTxt = null!;
     private GlassPillButton _updStoreBtn = null!;
     private TextBlock _updStoreTxt = null!;
-    private Border _updRepoFrame = null!;
-    private TextBox _updRepoBox = null!;
+    private Border _updChannelFrame = null!;
+    private TextBlock _updChannelTxt = null!;
     private GlassPillButton _updAutoBtn = null!;
     private TextBlock _updAutoTxt = null!;
     private GlassPillButton _updCheckBtn = null!;
@@ -172,6 +172,7 @@ internal sealed partial class DashboardWindow : Window
     private GlassPillButton _updateLaterBtn = null!;
     private TextBlock _updateLaterTxt = null!;
     private UpdateCheckResult? _pendingUpdate;
+    private string? _dismissedUpdateVersion;
     private bool _updateStagedReady;
     private bool _updateDownloading;
 
@@ -1012,7 +1013,8 @@ internal sealed partial class DashboardWindow : Window
         _updGithubBtn.Clicked += () =>
         {
             AppSettings.Current.UpdateSource = "GitHub";
-            _updRepoBox.Text = AppSettings.Current.GitHubRepo;
+            AppSettings.Current.GitHubRepo = UpdateService.OfficialGitHubRepo;
+            UpdateChannelBannerText();
             AppSettings.Save();
             ApplyTheme(ThemeManager.Shared.Current, debounceBackdrop: false);
         };
@@ -1022,7 +1024,7 @@ internal sealed partial class DashboardWindow : Window
         _updStoreBtn.Clicked += () =>
         {
             AppSettings.Current.UpdateSource = "MicrosoftStore";
-            _updRepoBox.Text = AppSettings.Current.MicrosoftStoreId;
+            UpdateChannelBannerText();
             AppSettings.Save();
             ApplyTheme(ThemeManager.Shared.Current, debounceBackdrop: false);
         };
@@ -1041,40 +1043,31 @@ internal sealed partial class DashboardWindow : Window
         updTopRow.Children.Add(_updStoreBtn);
         updTopRow.Children.Add(_updAutoBtn);
 
-        _updRepoBox = new TextBox
+        _updChannelTxt = new TextBlock
         {
-            PlaceholderText = Loc.Shared.UpdateRepoPlaceholder,
-            Text = string.Equals(AppSettings.Current.UpdateSource, "MicrosoftStore", StringComparison.OrdinalIgnoreCase)
-                ? AppSettings.Current.MicrosoftStoreId
-                : AppSettings.Current.GitHubRepo,
-            FontFamily = AppFonts.ZenDots,
-            FontSize = 12,
-            BorderThickness = new Thickness(0),
-            Background = new SolidColorBrush(Colors.Transparent),
-            Padding = new Thickness(2, 5, 2, 5),
-            VerticalAlignment = VerticalAlignment.Center
+            FontFamily = AppFonts.Ui,
+            FontSize = AppFonts.Size(11.5, 1),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis
         };
-        var transBrush = new SolidColorBrush(Colors.Transparent);
-        _updRepoBox.Resources["TextControlBackground"] = transBrush;
-        _updRepoBox.Resources["TextControlBackgroundPointerOver"] = transBrush;
-        _updRepoBox.Resources["TextControlBackgroundFocused"] = transBrush;
-        _updRepoBox.Resources["TextControlBorderBrush"] = transBrush;
-        _updRepoBox.Resources["TextControlBorderBrushPointerOver"] = transBrush;
-        _updRepoBox.Resources["TextControlBorderBrushFocused"] = transBrush;
-        _updRepoBox.LostFocus += (_, _) => PersistUpdateRepoInput();
+        UpdateChannelBannerText();
 
-        _updRepoFrame = new Border
+        _updChannelFrame = new Border
         {
             CornerRadius = new CornerRadius(14),
             BorderThickness = new Thickness(1.5),
-            Padding = new Thickness(10, 2, 10, 2),
+            Padding = new Thickness(14, 0, 14, 0),
             Height = 38,
-            Child = _updRepoBox
+            Child = _updChannelTxt
         };
 
         _updCheckTxt = CreateCenteredPillLabel(Loc.Shared.CheckUpdatesBtn, useZenDots: true, fontSize: 11.5);
         _updCheckBtn = new GlassPillButton(_updCheckTxt, Loc.Shared.CheckUpdatesBtn, 14, new Thickness(18, 0, 18, 0), height: 38);
-        _updCheckBtn.Clicked += () => _ = TriggerUpdateCheckAsync(showUpToDateMsg: true);
+        _updCheckBtn.Clicked += () =>
+        {
+            _dismissedUpdateVersion = null;
+            _ = TriggerUpdateCheckAsync(showUpToDateMsg: true);
+        };
 
         _updStatusTxt = new TextBlock
         {
@@ -1087,9 +1080,9 @@ internal sealed partial class DashboardWindow : Window
         var updActionRow = new Grid { ColumnSpacing = 10 };
         updActionRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         updActionRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(_updRepoFrame, 0);
+        Grid.SetColumn(_updChannelFrame, 0);
         Grid.SetColumn(_updCheckBtn, 1);
-        updActionRow.Children.Add(_updRepoFrame);
+        updActionRow.Children.Add(_updChannelFrame);
         updActionRow.Children.Add(_updCheckBtn);
 
         var card5Stack = new StackPanel { Spacing = 10 };
@@ -1167,29 +1160,26 @@ internal sealed partial class DashboardWindow : Window
         };
     }
 
-    private void PersistUpdateRepoInput()
+    private void UpdateChannelBannerText()
     {
-        if (_updRepoBox is null)
+        if (_updChannelTxt is null)
             return;
-
-        if (string.Equals(AppSettings.Current.UpdateSource, "MicrosoftStore", StringComparison.OrdinalIgnoreCase))
-            AppSettings.Current.MicrosoftStoreId = _updRepoBox.Text.Trim();
-        else
-            AppSettings.Current.GitHubRepo = _updRepoBox.Text.Trim();
-        AppSettings.Save();
+        bool isMsStore = string.Equals(AppSettings.Current.UpdateSource, "MicrosoftStore", StringComparison.OrdinalIgnoreCase);
+        _updChannelTxt.Text = isMsStore ? Loc.Shared.UpdateChannelStore : Loc.Shared.UpdateChannelGitHub;
     }
 
     public async System.Threading.Tasks.Task<UpdateCheckResult> TriggerUpdateCheckAsync(bool showUpToDateMsg)
     {
-        PersistUpdateRepoInput();
         if (_updStatusTxt is not null) _updStatusTxt.Text = Loc.Shared.CheckingUpdates;
         UpdateCheckResult res = await UpdateService.CheckForUpdatesAsync();
         DispatcherQueue.TryEnqueue(() =>
         {
             if (res.HasUpdate)
             {
+                _pendingUpdate = res;
                 if (_updStatusTxt is not null) _updStatusTxt.Text = $"v{res.CurrentVersion} -> v{res.LatestVersion}";
-                ShowUpdateModal(res);
+                if (AppWindow.IsVisible || showUpToDateMsg)
+                    ShowUpdateModal(res);
             }
             else if (res.Success)
             {
@@ -1341,6 +1331,7 @@ internal sealed partial class DashboardWindow : Window
 
     private void DismissUpdateModal()
     {
+        _dismissedUpdateVersion = _pendingUpdate?.LatestVersion;
         _updateModalOverlay.Visibility = Visibility.Collapsed;
     }
 
@@ -1650,6 +1641,8 @@ internal sealed partial class DashboardWindow : Window
 
     public void ShowAndFocus()
     {
+        if (AppWindow is null)
+            return;
         if (!AppWindow.IsVisible)
             PositionCentered();
 
@@ -1661,17 +1654,25 @@ internal sealed partial class DashboardWindow : Window
         _tickTimer.Start();
         _slowTimer.Start();
         MotionHelper.AnimateEntrance(_contentHost, fromOffsetY: 12f, durationMs: 180);
+
+        if (_pendingUpdate is { HasUpdate: true } pending &&
+            !string.Equals(_dismissedUpdateVersion, pending.LatestVersion, StringComparison.OrdinalIgnoreCase))
+        {
+            ShowUpdateModal(pending);
+        }
     }
 
     public void HideToTray()
     {
         _tickTimer.Stop();
         _slowTimer.Stop();
-        AppWindow.Hide();
+        AppWindow?.Hide();
     }
 
     public void ToggleVisibility()
     {
+        if (AppWindow is null)
+            return;
         if (AppWindow.IsVisible)
             HideToTray();
         else
@@ -1841,7 +1842,9 @@ internal sealed partial class DashboardWindow : Window
         _updStoreTxt.Text = Loc.Shared.UpdateSourceMsStore; _updStoreTxt.FontFamily = uiFont; _updStoreTxt.FontSize = AppFonts.Size(10.5, 1.5);
         _updAutoTxt.Text = Loc.Shared.AutoUpdateToggle; _updAutoTxt.FontFamily = uiFont; _updAutoTxt.FontSize = AppFonts.Size(10.5, 1.5);
         _updCheckTxt.Text = Loc.Shared.CheckUpdatesBtn; _updCheckTxt.FontFamily = uiFont; _updCheckTxt.FontSize = AppFonts.Size(11, 1.5);
-        _updRepoBox.PlaceholderText = Loc.Shared.UpdateRepoPlaceholder;
+        UpdateChannelBannerText();
+        _updChannelTxt.FontFamily = uiFont;
+        _updChannelTxt.FontSize = AppFonts.Size(11.5, 1);
         _updStatusTxt.FontFamily = uiFont; _updStatusTxt.FontSize = AppFonts.Size(11.5, 1.5);
         _aboutDevBodyTxt.Text = Loc.Shared.AboutDevBody; _aboutDevBodyTxt.FontFamily = uiFont;
         _visitBlogTxt.Text = Loc.Shared.VisitBlogBtn; _visitBlogTxt.FontFamily = uiFont;
@@ -2096,17 +2099,9 @@ internal sealed partial class DashboardWindow : Window
             _updCheckTxt.Foreground = theme.WhiteBrush;
             _updStatusTxt.Foreground = theme.TextSecondaryBrush;
 
-            _updRepoFrame.Background = theme.PillBrush;
-            _updRepoFrame.BorderBrush = theme.GlassBorderBrush;
-            _updRepoBox.RequestedTheme = theme.ElementTheme;
-            _updRepoBox.Foreground = theme.TextPrimaryBrush;
-            _updRepoBox.PlaceholderForeground = theme.TextSecondaryBrush;
-            _updRepoBox.Resources["TextControlForeground"] = theme.TextPrimaryBrush;
-            _updRepoBox.Resources["TextControlForegroundPointerOver"] = theme.TextPrimaryBrush;
-            _updRepoBox.Resources["TextControlForegroundFocused"] = theme.TextPrimaryBrush;
-            _updRepoBox.Resources["TextControlPlaceholderForeground"] = theme.TextSecondaryBrush;
-            _updRepoBox.Resources["TextControlPlaceholderForegroundPointerOver"] = theme.TextSecondaryBrush;
-            _updRepoBox.Resources["TextControlPlaceholderForegroundFocused"] = theme.TextMutedBrush;
+            _updChannelFrame.Background = theme.PillBrush;
+            _updChannelFrame.BorderBrush = theme.GlassBorderBrush;
+            _updChannelTxt.Foreground = theme.TextSecondaryBrush;
 
             _setupDesktopBtn.SetAppearance(theme.AccentBrush, theme.AccentBorderBrush);
             _setupDesktopTxt.Foreground = theme.WhiteBrush;

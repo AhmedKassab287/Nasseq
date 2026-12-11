@@ -292,6 +292,8 @@ internal sealed class Loc
         : "Update staged cleanly with all settings preserved. Restart Nasseq to finish updating.";
     public string RestartNowBtn => IsArabic ? "إعادة تشغيل الآن" : "Restart Now";
     public string UpdateRepoPlaceholder => IsArabic ? "مستودع GitHub (owner/repo) أو معرّف المتجر" : "GitHub repo (owner/repo) or Store ID";
+    public string UpdateChannelGitHub => IsArabic ? "القناة الرسمية التلقائية: GitHub Releases (AhmedKassab287/Nasseq)" : "Official auto-update channel: GitHub Releases (AhmedKassab287/Nasseq)";
+    public string UpdateChannelStore => IsArabic ? "القناة الرسمية التلقائية: Microsoft Store" : "Official auto-update channel: Microsoft Store";
     public string AboutDevTitle => IsArabic ? "المطوّر والملكية الفكرية" : "DEVELOPER & COPYRIGHT";
     public string AboutDevBody => IsArabic
         ? "تطوير أحمد قصاب (AKASS) · جميع الحقوق محفوظة © 2026"

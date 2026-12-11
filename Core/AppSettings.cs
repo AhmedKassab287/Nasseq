@@ -307,6 +307,13 @@ internal static class AppSettings
                     foreach (var kv in AppSettingsData.CreateDefaultKeybinds())
                         Current.Keybinds.TryAdd(kv.Key, kv.Value);
                 }
+                if (string.IsNullOrWhiteSpace(Current.GitHubRepo) ||
+                    Current.GitHubRepo.Contains("akass/", StringComparison.OrdinalIgnoreCase) ||
+                    Current.GitHubRepo.Equals("AhmedKassab287/nasseq", StringComparison.Ordinal) ||
+                    Current.GitHubRepo.Contains("owner/repo", StringComparison.OrdinalIgnoreCase))
+                {
+                    Current.GitHubRepo = "AhmedKassab287/Nasseq";
+                }
                 return Current;
             }
         }

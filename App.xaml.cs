@@ -25,6 +25,7 @@ public partial class App : Application
     private TaskbarService? _taskbar;
     private StandByWindow? _standBy;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _idleTimer;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _updateTimer;
     private HotkeyManager? _hotkeys;
     private readonly MediaSessionService _mediaService = new();
     private readonly WeatherService _weatherService = new();
@@ -278,20 +279,35 @@ public partial class App : Application
         }
 
         if (saved.AutoCheckUpdates)
+        {
             _ = CheckUpdatesOnStartupAsync();
+            _updateTimer = _dashboard.DispatcherQueue.CreateTimer();
+            _updateTimer.Interval = TimeSpan.FromHours(4);
+            _updateTimer.Tick += (_, _) =>
+            {
+                if (AppSettings.Current.AutoCheckUpdates)
+                    _ = CheckUpdatesOnStartupAsync(immediate: true);
+            };
+            _updateTimer.Start();
+        }
     }
 
-    private async Task CheckUpdatesOnStartupAsync()
+    private async Task CheckUpdatesOnStartupAsync(bool immediate = false)
     {
-        await Task.Delay(2500);
+        if (!immediate)
+            await Task.Delay(800);
         if (_dashboard is null || _exiting) return;
         UpdateCheckResult res = await _dashboard.TriggerUpdateCheckAsync(showUpToDateMsg: false);
-        if (res.HasUpdate)
+        if (res.HasUpdate && !_exiting)
         {
             _tray?.ShowBalloonTip(
-                5000,
+                6000,
                 Loc.Shared.UpdateAvailableTitle,
                 $"v{res.CurrentVersion} -> v{res.LatestVersion}");
+            _osd?.ShowToast(
+                $"{Loc.Shared.UpdateAvailableTitle} (v{res.LatestVersion})",
+                VectorIcons.Download(15),
+                highlightAccent: true);
         }
     }
 
@@ -548,6 +564,7 @@ public partial class App : Application
         _exiting = true;
         Microsoft.Win32.SystemEvents.SessionSwitch -= OnSystemSessionSwitch;
         _idleTimer?.Stop();
+        _updateTimer?.Stop();
         _hotkeys?.Dispose();
         _tray?.Dispose();
         _taskbar?.Dispose();

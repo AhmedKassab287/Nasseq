@@ -26,6 +26,8 @@ internal sealed record UpdateCheckResult(
 /// </summary>
 internal static class UpdateService
 {
+    public const string OfficialGitHubRepo = "AhmedKassab287/Nasseq";
+
     private static readonly HttpClient Http = new()
     {
         Timeout = TimeSpan.FromMinutes(3)
@@ -64,65 +66,75 @@ internal static class UpdateService
 
     private static async Task<UpdateCheckResult> CheckGitHubAsync(string current, CancellationToken cancellationToken)
     {
-        string repo = AppSettings.Current.GitHubRepo.Trim().Trim('/');
-        if (string.IsNullOrWhiteSpace(repo) || !repo.Contains('/'))
-        {
-            return new UpdateCheckResult(
-                false, false, current, current, string.Empty,
-                "https://github.com", null, Loc.Shared.UpdateError);
-        }
+        string repo = OfficialGitHubRepo;
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(10));
 
         try
         {
             string url = $"https://api.github.com/repos/{repo}/releases/latest";
-            using HttpResponseMessage resp = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            if (!resp.IsSuccessStatusCode)
+            using HttpResponseMessage resp = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+            if (resp.IsSuccessStatusCode)
             {
-                return new UpdateCheckResult(
-                    false, false, current, current, string.Empty,
-                    $"https://github.com/{repo}/releases", null, Loc.Shared.UpdateError);
-            }
+                await using var jsonStream = await resp.Content.ReadAsStreamAsync(cts.Token);
+                using JsonDocument doc = await JsonDocument.ParseAsync(jsonStream, cancellationToken: cts.Token);
+                JsonElement root = doc.RootElement;
 
-            await using var jsonStream = await resp.Content.ReadAsStreamAsync(cancellationToken);
-            using JsonDocument doc = await JsonDocument.ParseAsync(jsonStream, cancellationToken: cancellationToken);
-            JsonElement root = doc.RootElement;
+                string tag = root.TryGetProperty("tag_name", out var tEl) ? (tEl.GetString() ?? current) : current;
+                string cleanLatest = tag.TrimStart('v', 'V').Trim();
+                string notes = root.TryGetProperty("body", out var bEl) ? (bEl.GetString() ?? string.Empty) : string.Empty;
+                string htmlUrl = root.TryGetProperty("html_url", out var uEl)
+                    ? (uEl.GetString() ?? $"https://github.com/{repo}/releases")
+                    : $"https://github.com/{repo}/releases";
 
-            string tag = root.TryGetProperty("tag_name", out var tEl) ? (tEl.GetString() ?? current) : current;
-            string cleanLatest = tag.TrimStart('v', 'V').Trim();
-            string notes = root.TryGetProperty("body", out var bEl) ? (bEl.GetString() ?? string.Empty) : string.Empty;
-            string htmlUrl = root.TryGetProperty("html_url", out var uEl)
-                ? (uEl.GetString() ?? $"https://github.com/{repo}/releases")
-                : $"https://github.com/{repo}/releases";
-
-            string? zipUrl = null;
-            string? exeUrl = null;
-            if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
-            {
-                foreach (JsonElement asset in assets.EnumerateArray())
+                string? zipUrl = null;
+                string? exeUrl = null;
+                if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
                 {
-                    string? name = asset.TryGetProperty("name", out var nEl) ? nEl.GetString() : null;
-                    string? dl = asset.TryGetProperty("browser_download_url", out var dEl) ? dEl.GetString() : null;
-                    if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(dl))
-                        continue;
+                    foreach (JsonElement asset in assets.EnumerateArray())
+                    {
+                        string? name = asset.TryGetProperty("name", out var nEl) ? nEl.GetString() : null;
+                        string? dl = asset.TryGetProperty("browser_download_url", out var dEl) ? dEl.GetString() : null;
+                        if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(dl))
+                            continue;
 
-                    if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && zipUrl is null)
-                        zipUrl = dl;
-                    else if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && exeUrl is null)
-                        exeUrl = dl;
+                        if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && zipUrl is null)
+                            zipUrl = dl;
+                        else if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && exeUrl is null)
+                            exeUrl = dl;
+                    }
                 }
-            }
 
-            // Prefer .zip portable archive for instant in-place swap; fall back to .exe setup/binary.
-            string? assetUrl = zipUrl ?? exeUrl;
-            bool newer = IsRemoteNewer(current, cleanLatest);
-            return new UpdateCheckResult(true, newer, current, cleanLatest, notes, htmlUrl, assetUrl);
+                // Prefer .zip portable archive for faster in-place swap; fall back to .exe setup/binary.
+                string? assetUrl = zipUrl ?? exeUrl;
+                bool newer = IsRemoteNewer(current, cleanLatest);
+                return new UpdateCheckResult(true, newer, current, cleanLatest, notes, htmlUrl, assetUrl);
+            }
         }
-        catch
+        catch { }
+
+        // Rate-limit-free fallback via public GitHub redirect (/releases/latest -> /releases/tag/vX.Y.Z)
+        try
         {
-            return new UpdateCheckResult(
-                false, false, current, current, string.Empty,
-                $"https://github.com/{repo}/releases", null, Loc.Shared.UpdateError);
+            string latestWebUrl = $"https://github.com/{repo}/releases/latest";
+            using HttpResponseMessage webResp = await Http.GetAsync(latestWebUrl, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+            string finalUrl = webResp.RequestMessage?.RequestUri?.ToString() ?? string.Empty;
+            int tagIdx = finalUrl.LastIndexOf("/tag/", StringComparison.OrdinalIgnoreCase);
+            if (tagIdx > 0)
+            {
+                string rawTag = finalUrl[(tagIdx + 5)..].Trim('/');
+                string cleanLatest = rawTag.TrimStart('v', 'V').Trim();
+                bool newer = IsRemoteNewer(current, cleanLatest);
+                string dlUrl = $"https://github.com/{repo}/releases/download/{rawTag}/Nasseq-Portable-win-x64.zip";
+                return new UpdateCheckResult(true, newer, current, cleanLatest, string.Empty, finalUrl, dlUrl);
+            }
         }
+        catch { }
+
+        return new UpdateCheckResult(
+            false, false, current, current, string.Empty,
+            $"https://github.com/{repo}/releases", null, Loc.Shared.UpdateError);
     }
 
     private static async Task<UpdateCheckResult> CheckMicrosoftStoreAsync(string current)
