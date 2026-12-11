@@ -170,6 +170,7 @@ internal sealed partial class DashboardWindow : Window
     private Border _updateModalCard = null!;
     private Border _updateVerPill = null!;
     private Border _updateNotesFrame = null!;
+    private ScrollViewer _updateNotesScroller = null!;
     private TextBlock _updateModalTitle = null!;
     private TextBlock _updateModalVer = null!;
     private TextBlock _updateModalNotes = null!;
@@ -329,6 +330,8 @@ internal sealed partial class DashboardWindow : Window
         };
         var settingsBadgeHost = new Grid
         {
+            Width = 22,
+            Height = 22,
             Children = { _settingsIcon, _gearUpdateDot }
         };
         _settingsButton = CreateCornerButton(settingsBadgeHost, Loc.Shared.TipSettings);
@@ -1296,14 +1299,17 @@ internal sealed partial class DashboardWindow : Window
         {
             FontFamily = AppFonts.ZenDots,
             FontSize = 11.5,
+            TextAlignment = TextAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, -1, 0, 1)
         };
         _updateVerPill = new Border
         {
-            CornerRadius = new CornerRadius(12),
+            CornerRadius = new CornerRadius(14),
             BorderThickness = new Thickness(1.25),
-            Padding = new Thickness(16, 6, 16, 6),
+            Padding = new Thickness(18, 6, 18, 6),
+            MinHeight = 32,
             HorizontalAlignment = HorizontalAlignment.Center,
             Child = _updateModalVer
         };
@@ -1312,14 +1318,15 @@ internal sealed partial class DashboardWindow : Window
             FontFamily = AppFonts.Ui,
             FontSize = 12.5,
             LineHeight = 22,
-            TextWrapping = TextWrapping.Wrap
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 2, 0, 10)
         };
-        var notesScroller = new ScrollViewer
+        _updateNotesScroller = new ScrollViewer
         {
-            MaxHeight = 195,
+            MaxHeight = 240,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Padding = new Thickness(2, 0, 6, 0),
+            Padding = new Thickness(4, 2, 10, 6),
             Content = _updateModalNotes
         };
         _updateNotesFrame = new Border
@@ -1327,7 +1334,7 @@ internal sealed partial class DashboardWindow : Window
             CornerRadius = new CornerRadius(16),
             BorderThickness = new Thickness(1.25),
             Padding = new Thickness(14, 12, 14, 12),
-            Child = notesScroller
+            Child = _updateNotesScroller
         };
         _updateModalStatus = new TextBlock
         {
@@ -1438,6 +1445,7 @@ internal sealed partial class DashboardWindow : Window
         _updateNowTxt.FontFamily = AppFonts.Ui;
         _updateLaterTxt.FontFamily = AppFonts.Ui;
         _updateModalOverlay.Visibility = Visibility.Visible;
+        _updateNotesScroller?.ChangeView(null, 0, null, disableAnimation: true);
         RefreshUpdateBadgeIndicators();
         ApplyTheme(ThemeManager.Shared.Current, debounceBackdrop: false);
         MotionHelper.AnimateEntrance(_updateModalCard, fromOffsetY: 16f, durationMs: 180);
