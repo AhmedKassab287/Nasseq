@@ -159,10 +159,17 @@ internal sealed partial class DashboardWindow : Window
     private TextBlock _updAutoTxt = null!;
     private GlassPillButton _updCheckBtn = null!;
     private TextBlock _updCheckTxt = null!;
+    private GlassPillButton _updApplyQuickBtn = null!;
+    private TextBlock _updApplyQuickTxt = null!;
     private TextBlock _updStatusTxt = null!;
+    private Ellipse? _navUpdateDot;
+    private Ellipse? _gearUpdateDot;
+    private Ellipse? _studioUpdateDot;
 
     private Grid _updateModalOverlay = null!;
-    private GlassCard _updateModalCard = null!;
+    private Border _updateModalCard = null!;
+    private Border _updateVerPill = null!;
+    private Border _updateNotesFrame = null!;
     private TextBlock _updateModalTitle = null!;
     private TextBlock _updateModalVer = null!;
     private TextBlock _updateModalNotes = null!;
@@ -185,7 +192,7 @@ internal sealed partial class DashboardWindow : Window
     private TextBlock _uninstallAppTxt = null!;
 
     private Grid _uninstallModalOverlay = null!;
-    private GlassCard _uninstallModalCard = null!;
+    private Border _uninstallModalCard = null!;
     private FrameworkElement _uninstallModalIcon = null!;
     private TextBlock _uninstallModalTitle = null!;
     private TextBlock _uninstallModalBody = null!;
@@ -310,7 +317,21 @@ internal sealed partial class DashboardWindow : Window
 
         // Corner Controls Capsule
         _settingsIcon = VectorIcons.Settings(14);
-        _settingsButton = CreateCornerButton(_settingsIcon, Loc.Shared.TipSettings);
+        _gearUpdateDot = new Ellipse
+        {
+            Width = 7,
+            Height = 7,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, -2, -2, 0),
+            IsHitTestVisible = false,
+            Visibility = Visibility.Collapsed
+        };
+        var settingsBadgeHost = new Grid
+        {
+            Children = { _settingsIcon, _gearUpdateDot }
+        };
+        _settingsButton = CreateCornerButton(settingsBadgeHost, Loc.Shared.TipSettings);
         _settingsButton.Clicked += () => SwitchTab(DashboardTab.Studio);
 
         _pinIcon = VectorIcons.Pin(14);
@@ -500,6 +521,7 @@ internal sealed partial class DashboardWindow : Window
                 _studioView.Visibility = Visibility.Collapsed;
                 _bodyHost.Children.Add(_studioView);
                 ApplyStudioLanguage();
+                RefreshUpdateBadgeIndicators();
                 break;
         }
     }
@@ -1011,6 +1033,19 @@ internal sealed partial class DashboardWindow : Window
 
         // Card 5: Updates Checker (GitHub Releases & Microsoft Store)
         var updLbl = CreateSectionLabel(Loc.Shared.UpdatesSectionLabel);
+        _studioUpdateDot = new Ellipse
+        {
+            Width = 8,
+            Height = 8,
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = Visibility.Collapsed
+        };
+        var updHdrRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 7,
+            Children = { updLbl, _studioUpdateDot }
+        };
         _updGithubTxt = CreateCenteredPillLabel(Loc.Shared.UpdateSourceGitHub, useZenDots: true, fontSize: 10);
         _updGithubBtn = new GlassPillButton(_updGithubTxt, Loc.Shared.UpdateSourceGitHub, 13, new Thickness(12, 0, 12, 0), height: 32);
         _updGithubBtn.Clicked += () =>
@@ -1072,6 +1107,17 @@ internal sealed partial class DashboardWindow : Window
             _ = TriggerUpdateCheckAsync(showUpToDateMsg: true);
         };
 
+        _updApplyQuickTxt = CreateCenteredPillLabel(Loc.Shared.UpdateNowBtn, useZenDots: false, fontSize: 11.5);
+        _updApplyQuickBtn = new GlassPillButton(_updApplyQuickTxt, Loc.Shared.UpdateNowBtn, 14, new Thickness(16, 0, 16, 0), height: 38)
+        {
+            Visibility = Visibility.Collapsed
+        };
+        _updApplyQuickBtn.Clicked += () =>
+        {
+            if (_pendingUpdate is { HasUpdate: true } pending)
+                ShowUpdateModal(pending);
+        };
+
         _updStatusTxt = new TextBlock
         {
             Text = $"v{UpdateService.GetCurrentVersionString()}",
@@ -1080,16 +1126,20 @@ internal sealed partial class DashboardWindow : Window
             VerticalAlignment = VerticalAlignment.Center
         };
 
+        var updBtnStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        updBtnStack.Children.Add(_updApplyQuickBtn);
+        updBtnStack.Children.Add(_updCheckBtn);
+
         var updActionRow = new Grid { ColumnSpacing = 10 };
         updActionRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         updActionRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(_updChannelFrame, 0);
-        Grid.SetColumn(_updCheckBtn, 1);
+        Grid.SetColumn(updBtnStack, 1);
         updActionRow.Children.Add(_updChannelFrame);
-        updActionRow.Children.Add(_updCheckBtn);
+        updActionRow.Children.Add(updBtnStack);
 
         var card5Stack = new StackPanel { Spacing = 10 };
-        card5Stack.Children.Add(updLbl);
+        card5Stack.Children.Add(updHdrRow);
         card5Stack.Children.Add(updTopRow);
         card5Stack.Children.Add(updActionRow);
         card5Stack.Children.Add(_updStatusTxt);
@@ -1185,12 +1235,14 @@ internal sealed partial class DashboardWindow : Window
             if (res.HasUpdate)
             {
                 _pendingUpdate = res;
-                if (_updStatusTxt is not null) _updStatusTxt.Text = $"v{res.CurrentVersion} -> v{res.LatestVersion}";
+                RefreshUpdateBadgeIndicators();
                 if (AppWindow.IsVisible || showUpToDateMsg)
                     ShowUpdateModal(res);
             }
             else if (res.Success)
             {
+                _pendingUpdate = null;
+                RefreshUpdateBadgeIndicators();
                 if (_updStatusTxt is not null)
                 {
                     _updStatusTxt.Text = showUpToDateMsg
@@ -1206,45 +1258,89 @@ internal sealed partial class DashboardWindow : Window
         return res;
     }
 
+    private void RefreshUpdateBadgeIndicators()
+    {
+        bool hasUpdate = _pendingUpdate is { HasUpdate: true };
+        Visibility dotVis = hasUpdate ? Visibility.Visible : Visibility.Collapsed;
+        if (_navUpdateDot is not null) _navUpdateDot.Visibility = dotVis;
+        if (_gearUpdateDot is not null) _gearUpdateDot.Visibility = dotVis;
+        if (_studioUpdateDot is not null) _studioUpdateDot.Visibility = dotVis;
+        if (_updApplyQuickBtn is not null) _updApplyQuickBtn.Visibility = dotVis;
+        if (hasUpdate && _pendingUpdate is not null && _updStatusTxt is not null)
+        {
+            _updStatusTxt.Text = _updateStagedReady
+                ? Loc.Shared.UpdateReadyMsg
+                : $"{Loc.Shared.UpdateAvailableTitle} (v{_pendingUpdate.CurrentVersion} -> v{_pendingUpdate.LatestVersion})";
+        }
+        if (_updApplyQuickTxt is not null)
+        {
+            _updApplyQuickTxt.Text = _updateStagedReady ? Loc.Shared.RestartNowBtn : Loc.Shared.UpdateNowBtn;
+            _updApplyQuickTxt.FontFamily = AppFonts.Ui;
+        }
+    }
+
     private Grid BuildUpdateModalOverlay()
     {
-        var mark = VectorIcons.NasseqMark(48);
+        var mark = VectorIcons.NasseqMark(44);
         _updateModalTitle = new TextBlock
         {
             Text = Loc.Shared.UpdateAvailableTitle,
             FontFamily = AppFonts.Ui,
-            FontSize = 16,
+            FontSize = 18,
+            FontWeight = FontWeights.SemiBold,
             HorizontalAlignment = HorizontalAlignment.Center,
-            TextAlignment = TextAlignment.Center
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap
         };
         _updateModalVer = new TextBlock
         {
             FontFamily = AppFonts.ZenDots,
             FontSize = 11.5,
-            HorizontalAlignment = HorizontalAlignment.Center
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        _updateVerPill = new Border
+        {
+            CornerRadius = new CornerRadius(12),
+            BorderThickness = new Thickness(1.25),
+            Padding = new Thickness(16, 6, 16, 6),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Child = _updateModalVer
         };
         _updateModalNotes = new TextBlock
         {
             FontFamily = AppFonts.Ui,
-            FontSize = 11.5,
-            TextWrapping = TextWrapping.Wrap,
-            MaxHeight = 140
+            FontSize = 12.5,
+            LineHeight = 22,
+            TextWrapping = TextWrapping.Wrap
         };
         var notesScroller = new ScrollViewer
         {
-            MaxHeight = 140,
+            MaxHeight = 195,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Padding = new Thickness(2, 0, 6, 0),
             Content = _updateModalNotes
+        };
+        _updateNotesFrame = new Border
+        {
+            CornerRadius = new CornerRadius(16),
+            BorderThickness = new Thickness(1.25),
+            Padding = new Thickness(14, 12, 14, 12),
+            Child = notesScroller
         };
         _updateModalStatus = new TextBlock
         {
             FontFamily = AppFonts.Ui,
-            FontSize = 10.5,
+            FontSize = 11.5,
             HorizontalAlignment = HorizontalAlignment.Center,
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed
         };
 
-        _updateNowTxt = CreateCenteredPillLabel(Loc.Shared.UpdateNowBtn, useZenDots: true, fontSize: 10.5);
-        _updateNowBtn = new GlassPillButton(_updateNowTxt, Loc.Shared.UpdateNowBtn, 14, new Thickness(18, 0, 18, 0), height: 36);
+        _updateNowTxt = CreateCenteredPillLabel(Loc.Shared.UpdateNowBtn, useZenDots: false, fontSize: 12);
+        _updateNowBtn = new GlassPillButton(_updateNowTxt, Loc.Shared.UpdateNowBtn, 16, new Thickness(24, 0, 24, 0), height: 40);
         _updateNowBtn.Clicked += async () =>
         {
             if (_updateDownloading) return;
@@ -1270,7 +1366,7 @@ internal sealed partial class DashboardWindow : Window
                 _updateModalStatus.Visibility = Visibility.Visible;
                 _updateNowTxt.Text = Loc.Shared.RestartNowBtn;
                 _updateLaterTxt.Text = Loc.Shared.UpdateLaterBtn;
-                _updStatusTxt.Text = Loc.Shared.UpdateReadyMsg;
+                RefreshUpdateBadgeIndicators();
                 return;
             }
 
@@ -1283,37 +1379,42 @@ internal sealed partial class DashboardWindow : Window
             _updateModalStatus.Text = Loc.Shared.UpdateError;
         };
 
-        _updateLaterTxt = CreateCenteredPillLabel(Loc.Shared.UpdateLaterBtn, useZenDots: true, fontSize: 10.5);
-        _updateLaterBtn = new GlassPillButton(_updateLaterTxt, Loc.Shared.UpdateLaterBtn, 14, new Thickness(18, 0, 18, 0), height: 36);
+        _updateLaterTxt = CreateCenteredPillLabel(Loc.Shared.UpdateLaterBtn, useZenDots: false, fontSize: 12);
+        _updateLaterBtn = new GlassPillButton(_updateLaterTxt, Loc.Shared.UpdateLaterBtn, 16, new Thickness(22, 0, 22, 0), height: 40);
         _updateLaterBtn.Clicked += DismissUpdateModal;
 
         var btnRow = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 12,
-            HorizontalAlignment = HorizontalAlignment.Center
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 4, 0, 0)
         };
         btnRow.Children.Add(_updateNowBtn);
         btnRow.Children.Add(_updateLaterBtn);
 
-        var stack = new StackPanel { Spacing = 12 };
+        var stack = new StackPanel { Spacing = 14 };
         stack.Children.Add(mark);
         stack.Children.Add(_updateModalTitle);
-        stack.Children.Add(_updateModalVer);
-        stack.Children.Add(notesScroller);
+        stack.Children.Add(_updateVerPill);
+        stack.Children.Add(_updateNotesFrame);
         stack.Children.Add(_updateModalStatus);
         stack.Children.Add(btnRow);
 
-        _updateModalCard = new GlassCard(stack, cornerRadius: 24, padding: new Thickness(24), interactiveHover: false, elevated: true)
+        _updateModalCard = new Border
         {
-            Width = 430,
+            Width = 480,
+            CornerRadius = new CornerRadius(24),
+            BorderThickness = new Thickness(1.5),
+            Padding = new Thickness(26, 22, 26, 22),
             HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = stack
         };
 
         var overlay = new Grid
         {
-            Background = new SolidColorBrush(Color.FromArgb(165, 8, 8, 12)),
+            Background = new SolidColorBrush(Color.FromArgb(200, 6, 8, 12)),
             Visibility = Visibility.Collapsed,
             Children = { _updateModalCard }
         };
@@ -1326,21 +1427,53 @@ internal sealed partial class DashboardWindow : Window
         _updateStagedReady = UpdateService.HasStagedUpdate;
         _updateModalTitle.Text = _updateStagedReady ? Loc.Shared.UpdateReadyTitle : Loc.Shared.UpdateAvailableTitle;
         _updateModalVer.Text = $"v{result.CurrentVersion}  ->  v{result.LatestVersion}";
-        _updateModalNotes.Text = string.IsNullOrWhiteSpace(result.ReleaseNotes)
-            ? result.ActionUrl
-            : result.ReleaseNotes;
+        string cleanedNotes = FormatReleaseNotesForUi(result.ReleaseNotes);
+        _updateModalNotes.Text = string.IsNullOrWhiteSpace(cleanedNotes) ? result.ActionUrl : cleanedNotes;
+        FlowDirection dir = Loc.Shared.IsArabic ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        _updateModalNotes.FlowDirection = dir;
+        _updateNotesFrame.FlowDirection = dir;
         _updateModalStatus.Text = _updateStagedReady ? Loc.Shared.UpdateReadyMsg : string.Empty;
         _updateModalStatus.Visibility = _updateStagedReady ? Visibility.Visible : Visibility.Collapsed;
         _updateNowTxt.Text = _updateStagedReady ? Loc.Shared.RestartNowBtn : Loc.Shared.UpdateNowBtn;
+        _updateNowTxt.FontFamily = AppFonts.Ui;
+        _updateLaterTxt.FontFamily = AppFonts.Ui;
         _updateModalOverlay.Visibility = Visibility.Visible;
+        RefreshUpdateBadgeIndicators();
         ApplyTheme(ThemeManager.Shared.Current, debounceBackdrop: false);
         MotionHelper.AnimateEntrance(_updateModalCard, fromOffsetY: 16f, durationMs: 180);
+    }
+
+    private static string FormatReleaseNotesForUi(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return string.Empty;
+
+        var lines = raw.Replace("\r\n", "\n").Split('\n');
+        var sb = new System.Text.StringBuilder();
+        foreach (string rawLine in lines)
+        {
+            string line = rawLine.Trim();
+            if (string.IsNullOrEmpty(line) || line == "---" || line == "***")
+            {
+                if (sb.Length > 0 && !sb.ToString().EndsWith("\n\n"))
+                    sb.AppendLine();
+                continue;
+            }
+            if (line.StartsWith('#'))
+                line = line.TrimStart('#', ' ');
+            if (line.StartsWith("* ") || line.StartsWith("- "))
+                line = "• " + line[2..].TrimStart();
+            line = line.Replace("**", string.Empty).Replace("`", string.Empty);
+            sb.AppendLine(line);
+        }
+        return sb.ToString().Trim();
     }
 
     private void DismissUpdateModal()
     {
         _dismissedUpdateVersion = _pendingUpdate?.LatestVersion;
         _updateModalOverlay.Visibility = Visibility.Collapsed;
+        RefreshUpdateBadgeIndicators();
     }
 
     private Grid BuildUninstallModalOverlay()
@@ -1400,16 +1533,20 @@ internal sealed partial class DashboardWindow : Window
         stack.Children.Add(topBtnRow);
         stack.Children.Add(_uninstallCancelBtn);
 
-        _uninstallModalCard = new GlassCard(stack, cornerRadius: 24, padding: new Thickness(24), interactiveHover: false, elevated: true)
+        _uninstallModalCard = new Border
         {
             Width = 440,
+            CornerRadius = new CornerRadius(24),
+            BorderThickness = new Thickness(1.5),
+            Padding = new Thickness(24),
             HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = stack
         };
 
         return new Grid
         {
-            Background = new SolidColorBrush(Color.FromArgb(170, 8, 8, 12)),
+            Background = new SolidColorBrush(Color.FromArgb(200, 6, 8, 12)),
             Visibility = Visibility.Collapsed,
             Children = { _uninstallModalCard }
         };
@@ -1850,6 +1987,9 @@ internal sealed partial class DashboardWindow : Window
         _updStoreTxt.Text = Loc.Shared.UpdateSourceMsStore; _updStoreTxt.FontFamily = uiFont; _updStoreTxt.FontSize = AppFonts.Size(10.5, 1.5);
         _updAutoTxt.Text = Loc.Shared.AutoUpdateToggle; _updAutoTxt.FontFamily = uiFont; _updAutoTxt.FontSize = AppFonts.Size(10.5, 1.5);
         _updCheckTxt.Text = Loc.Shared.CheckUpdatesBtn; _updCheckTxt.FontFamily = uiFont; _updCheckTxt.FontSize = AppFonts.Size(11, 1.5);
+        _updApplyQuickTxt.Text = _updateStagedReady ? Loc.Shared.RestartNowBtn : Loc.Shared.UpdateNowBtn;
+        _updApplyQuickTxt.FontFamily = uiFont;
+        _updApplyQuickTxt.FontSize = AppFonts.Size(11, 1.5);
         UpdateChannelBannerText();
         _updChannelTxt.FontFamily = uiFont;
         _updChannelTxt.FontSize = AppFonts.Size(11.5, 1);
@@ -2108,6 +2248,9 @@ internal sealed partial class DashboardWindow : Window
             StyleToggle(_updAutoBtn, _updAutoTxt, AppSettings.Current.AutoCheckUpdates, theme);
             _updCheckBtn.SetAppearance(theme.AccentBrush, theme.AccentBorderBrush);
             _updCheckTxt.Foreground = theme.WhiteBrush;
+            _updApplyQuickBtn.SetAppearance(theme.AccentGlowBrush, theme.AccentBorderBrush);
+            _updApplyQuickTxt.Foreground = theme.AccentBrush;
+            if (_studioUpdateDot is not null) _studioUpdateDot.Fill = theme.AccentBrush;
             _updStatusTxt.Foreground = theme.TextSecondaryBrush;
 
             _updChannelFrame.Background = theme.PillBrush;
@@ -2136,17 +2279,31 @@ internal sealed partial class DashboardWindow : Window
             }
         }
 
-        _updateModalCard.ApplyTheme(theme);
+        Color modalBg = theme.Id == GlassThemeId.FrostedAlabaster
+            ? Color.FromArgb(248, 244, 247, 252)
+            : Color.FromArgb(246, 17, 19, 27);
+        var modalBgBrush = new SolidColorBrush(modalBg);
+
+        if (_navUpdateDot is not null) _navUpdateDot.Fill = theme.AccentBrush;
+        if (_gearUpdateDot is not null) _gearUpdateDot.Fill = theme.AccentBrush;
+
+        _updateModalCard.Background = modalBgBrush;
+        _updateModalCard.BorderBrush = theme.AccentBorderBrush;
         _updateModalTitle.Foreground = theme.TextPrimaryBrush;
+        _updateVerPill.Background = theme.AccentGlowBrush;
+        _updateVerPill.BorderBrush = theme.AccentBorderBrush;
         _updateModalVer.Foreground = theme.AccentBrush;
-        _updateModalNotes.Foreground = theme.TextSecondaryBrush;
+        _updateNotesFrame.Background = theme.PillBrush;
+        _updateNotesFrame.BorderBrush = theme.GlassBorderBrush;
+        _updateModalNotes.Foreground = theme.TextPrimaryBrush;
         _updateModalStatus.Foreground = theme.AccentBrush;
         _updateNowBtn.SetAppearance(theme.AccentBrush, theme.AccentBorderBrush);
         _updateNowTxt.Foreground = theme.WhiteBrush;
         _updateLaterBtn.SetAppearance(theme.PillBrush, theme.GlassBorderBrush);
         _updateLaterTxt.Foreground = theme.TextSecondaryBrush;
 
-        _uninstallModalCard.ApplyTheme(theme);
+        _uninstallModalCard.Background = modalBgBrush;
+        _uninstallModalCard.BorderBrush = new SolidColorBrush(Color.FromArgb(160, 239, 68, 68));
         VectorIcons.SetStroke(_uninstallModalIcon, new SolidColorBrush(Color.FromArgb(255, 248, 113, 113)));
         _uninstallModalTitle.Foreground = theme.TextPrimaryBrush;
         _uninstallModalBody.Foreground = theme.TextSecondaryBrush;
@@ -2196,7 +2353,25 @@ internal sealed partial class DashboardWindow : Window
     private void AddNavTab(StackPanel host, DashboardTab tab, string title)
     {
         var label = CreateCenteredPillLabel(title, useZenDots: true, fontSize: 9.5);
-        var btn = new GlassPillButton(label, title, cornerRadius: 14, padding: new Thickness(10, 0, 10, 0), height: 28, hoverScale: 1.04f, liftY: -1f);
+        UIElement content = label;
+        if (tab == DashboardTab.Studio)
+        {
+            _navUpdateDot = new Ellipse
+            {
+                Width = 7,
+                Height = 7,
+                VerticalAlignment = VerticalAlignment.Center,
+                Visibility = Visibility.Collapsed
+            };
+            content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 5,
+                VerticalAlignment = VerticalAlignment.Center,
+                Children = { label, _navUpdateDot }
+            };
+        }
+        var btn = new GlassPillButton(content, title, cornerRadius: 14, padding: new Thickness(10, 0, 10, 0), height: 28, hoverScale: 1.04f, liftY: -1f);
         btn.Clicked += () => SwitchTab(tab);
         _navButtons.Add((tab, btn, label));
         host.Children.Add(btn);

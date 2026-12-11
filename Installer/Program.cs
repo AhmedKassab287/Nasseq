@@ -18,7 +18,7 @@ internal static class Program
 {
     internal const string AppName = "Nasseq";
     internal const string AppDisplayName = "Nasseq — Liquid Workspace";
-    internal const string AppVersion = "1.0.1";
+    internal const string AppVersion = "1.0.2";
     internal const string AuthorName = "Ahmed Kassab (AKASS)";
     internal const string AuthorNameAr = "أحمد قصاب (AKASS)";
     internal const string BlogUrl = "https://akass.dev";
