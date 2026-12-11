@@ -1,0 +1,12 @@
+.vs/
+.vscode/
+.idea/
+bin/
+obj/
+*.user
+*.log
+*.pdb
+*.zip
+Zen_Dots/
+/nasseq-*.svg
+/nasseq.ico
