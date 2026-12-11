@@ -179,6 +179,8 @@ internal sealed partial class DashboardWindow : Window
     private TextBlock _aboutDevBodyTxt = null!;
     private GlassPillButton _visitBlogBtn = null!;
     private TextBlock _visitBlogTxt = null!;
+    private GlassPillButton _resetDefaultsBtn = null!;
+    private TextBlock _resetDefaultsTxt = null!;
     private GlassPillButton _uninstallAppBtn = null!;
     private TextBlock _uninstallAppTxt = null!;
 
@@ -224,6 +226,7 @@ internal sealed partial class DashboardWindow : Window
     public event Action? ClearDesktopRequested;
     public event Action? RestartForUpdateRequested;
     public event Action<bool>? UninstallRequested;
+    public event Action? ResetDefaultsRequested;
     public event Action? ExitRequested;
 
     public DashboardWindow()
@@ -1114,12 +1117,17 @@ internal sealed partial class DashboardWindow : Window
             catch { }
         };
 
+        _resetDefaultsTxt = CreateCenteredPillLabel(Loc.Shared.ResetDefaultsBtn, useZenDots: false, fontSize: 11);
+        _resetDefaultsBtn = new GlassPillButton(_resetDefaultsTxt, Loc.Shared.ResetDefaultsBtn, 14, new Thickness(14, 0, 14, 0), height: 34);
+        _resetDefaultsBtn.Clicked += () => ResetDefaultsRequested?.Invoke();
+
         _uninstallAppTxt = CreateCenteredPillLabel(Loc.Shared.UninstallBtn, useZenDots: false, fontSize: 11);
         _uninstallAppBtn = new GlassPillButton(_uninstallAppTxt, Loc.Shared.UninstallBtn, 14, new Thickness(14, 0, 14, 0), height: 34);
         _uninstallAppBtn.Clicked += ShowUninstallModal;
 
         var aboutActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         aboutActions.Children.Add(_visitBlogBtn);
+        aboutActions.Children.Add(_resetDefaultsBtn);
         aboutActions.Children.Add(_uninstallAppBtn);
 
         var aboutRow = new Grid { ColumnSpacing = 12 };
@@ -1848,6 +1856,7 @@ internal sealed partial class DashboardWindow : Window
         _updStatusTxt.FontFamily = uiFont; _updStatusTxt.FontSize = AppFonts.Size(11.5, 1.5);
         _aboutDevBodyTxt.Text = Loc.Shared.AboutDevBody; _aboutDevBodyTxt.FontFamily = uiFont;
         _visitBlogTxt.Text = Loc.Shared.VisitBlogBtn; _visitBlogTxt.FontFamily = uiFont;
+        _resetDefaultsTxt.Text = Loc.Shared.ResetDefaultsBtn; _resetDefaultsTxt.FontFamily = uiFont; _resetDefaultsTxt.FontSize = AppFonts.Size(11, 1.5);
         _uninstallAppTxt.Text = Loc.Shared.UninstallBtn; _uninstallAppTxt.FontFamily = uiFont; _uninstallAppTxt.FontSize = AppFonts.Size(11, 1.5);
 
         foreach (var row in _widgetManagerRows)
@@ -2085,6 +2094,8 @@ internal sealed partial class DashboardWindow : Window
             _aboutDevBodyTxt.Foreground = theme.TextSecondaryBrush;
             _visitBlogBtn.SetAppearance(theme.AccentGlowBrush, theme.AccentBorderBrush);
             _visitBlogTxt.Foreground = theme.AccentBrush;
+            _resetDefaultsBtn.SetAppearance(theme.PillBrush, theme.GlassBorderBrush);
+            _resetDefaultsTxt.Foreground = theme.TextSecondaryBrush;
             var dangerBg = new SolidColorBrush(Color.FromArgb(42, 239, 68, 68));
             var dangerBorder = new SolidColorBrush(Color.FromArgb(145, 239, 68, 68));
             var dangerFg = new SolidColorBrush(Color.FromArgb(255, 248, 113, 113));

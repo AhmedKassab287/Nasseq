@@ -154,6 +154,7 @@ public partial class App : Application
                 ShutDown();
         };
         _dashboard.UninstallRequested += UninstallNow;
+        _dashboard.ResetDefaultsRequested += ResetToDefaults;
         _dashboard.ExitRequested += ShutDown;
 
         _mediaSwitcher.SwitchedPlayer += app => _osd?.ShowToast(app, VectorIcons.MusicNote(15), true);
@@ -548,6 +549,31 @@ public partial class App : Application
         }
     }
 
+    private void ResetToDefaults()
+    {
+        try
+        {
+            _folders?.CloseAll();
+            _widgetManager?.CloseAll();
+            _floatingDock?.SetEnabled(false);
+            _taskbar?.ApplyMode(TaskbarStyleMode.Default);
+
+            AppSettings.ResetToDefaults();
+            ThemeManager.Shared.ApplyLoaded(GlassThemeId.ObsidianRed, AppSettings.Current.GlassOpacity, null);
+            Loc.Shared.SetLanguage(AppLanguage.English, notify: true);
+            SoundService.Enabled = AppSettings.Current.UiSoundsEnabled;
+
+            _floatingDock?.RebuildDock();
+            _widgetManager?.RestoreFromSettings();
+            _folders?.RestoreFromSettings();
+            _dashboard?.RefreshDesktopWidgetStates();
+            _dashboard?.RefreshCustomizeLists();
+            _dashboard?.SyncDockState(false);
+            _osd?.ShowToast(Loc.Shared.IsArabic ? "تمت استعادة الإعدادات الافتراضية" : "Reset to defaults", VectorIcons.Refresh(14), true);
+        }
+        catch { }
+    }
+
     private void UninstallNow(bool removeAllData)
     {
         try { _taskbar?.ApplyMode(TaskbarStyleMode.Default); } catch { }
@@ -568,9 +594,14 @@ public partial class App : Application
         _hotkeys?.Dispose();
         _tray?.Dispose();
         _taskbar?.Dispose();
+        _floatingDock?.DisposeWindow();
         _folders?.CloseAll();
         _standBy?.Dismiss();
         _widgetManager?.CloseAll();
+        try { _switcher?.AppWindow?.Hide(); _switcher?.Close(); } catch { }
+        try { _mediaSwitcher?.AppWindow?.Hide(); _mediaSwitcher?.Close(); } catch { }
+        try { _osd?.AppWindow?.Hide(); _osd?.Close(); } catch { }
+        try { _dashboard?.AppWindow?.Hide(); _dashboard?.Close(); } catch { }
         _instance?.ReleaseMutex();
         _instance?.Dispose();
         Exit();

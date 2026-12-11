@@ -299,6 +299,7 @@ internal sealed class Loc
         ? "تطوير أحمد قصاب (AKASS) · جميع الحقوق محفوظة © 2026"
         : "Built by Ahmed Kassab (AKASS) · All rights reserved © 2026";
     public string VisitBlogBtn => IsArabic ? "مدونة akass.dev" : "akass.dev";
+    public string ResetDefaultsBtn => IsArabic ? "إعادة ضبط المصنع" : "Reset Defaults";
     public string UninstallBtn => IsArabic ? "إزالة التثبيت" : "Uninstall Nasseq";
     public string UninstallModalTitle => IsArabic ? "إزالة تثبيت نسّق" : "UNINSTALL NASSEQ";
     public string UninstallModalBody => IsArabic

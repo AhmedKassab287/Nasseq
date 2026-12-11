@@ -40,9 +40,12 @@ internal sealed class FloatingDockWindow : Window
     private GlassTheme _pendingTheme;
     private bool _enabled;
     private bool _isPeeking;
+    private bool _closed;
     private int _lastWidthPx;
     private int _lastHeightPx;
     private int _lastCornerPx;
+    private readonly Action<GlassTheme> _onThemeChanged;
+    private readonly Action<AppLanguage> _onLangChanged;
 
     // Smooth edge slide animation state
     private int _animStartX;
@@ -156,21 +159,43 @@ internal sealed class FloatingDockWindow : Window
         _backdropDebounce.IsRepeating = false;
         _backdropDebounce.Tick += (_, _) => _backdrop.UpdateTheme(_pendingTheme);
 
-        ThemeManager.Shared.ThemeChanged += theme => ApplyTheme(theme, debounceBackdrop: true);
-        Loc.Shared.LanguageChanged += _ => RebuildDock();
+        _onThemeChanged = theme => DispatcherQueue.TryEnqueue(() => { if (!_closed) ApplyTheme(theme, debounceBackdrop: true); });
+        _onLangChanged = _ => DispatcherQueue.TryEnqueue(() => { if (!_closed) RebuildDock(); });
+        ThemeManager.Shared.ThemeChanged += _onThemeChanged;
+        Loc.Shared.LanguageChanged += _onLangChanged;
         Activated += (_, _) =>
         {
-            if (_enabled)
+            if (_enabled && !_closed)
                 NativeMethods.SendToDesktopBottom(_handle);
         };
-        Closed += (_, _) =>
-        {
-            _peekAnimTimer.Stop();
-            NativeMethods.UnpinFromDesktopLayer(_handle);
-            NativeMethods.RemoveFileDrop(_handle);
-        };
+        Closed += (_, _) => CleanupResources();
 
         RebuildDock();
+    }
+
+    public void DisposeWindow()
+    {
+        if (_closed)
+            return;
+        CleanupResources();
+        try { AppWindow?.Hide(); } catch { }
+        try { Close(); } catch { }
+    }
+
+    private void CleanupResources()
+    {
+        if (_closed)
+            return;
+        _closed = true;
+        _pollTimer.Stop();
+        _edgeAutoHideTimer.Stop();
+        _peekAnimTimer.Stop();
+        _backdropDebounce.Stop();
+        ThemeManager.Shared.ThemeChanged -= _onThemeChanged;
+        Loc.Shared.LanguageChanged -= _onLangChanged;
+        CurrentDockBounds = (false, 0, 0, 0, 0);
+        NativeMethods.UnpinFromDesktopLayer(_handle);
+        NativeMethods.RemoveFileDrop(_handle);
     }
 
     private void HandleDroppedFiles(string[] paths)

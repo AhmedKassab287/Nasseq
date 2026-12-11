@@ -18,7 +18,7 @@ internal static class Program
 {
     internal const string AppName = "Nasseq";
     internal const string AppDisplayName = "Nasseq — Liquid Workspace";
-    internal const string AppVersion = "1.0.0";
+    internal const string AppVersion = "1.0.1";
     internal const string AuthorName = "Ahmed Kassab (AKASS)";
     internal const string AuthorNameAr = "أحمد قصاب (AKASS)";
     internal const string BlogUrl = "https://akass.dev";
@@ -341,13 +341,16 @@ internal sealed class SetupForm : Form
     public SetupForm(string? initialDir)
     {
         Text = $"{Program.AppDisplayName} Setup";
-        ClientSize = new Size(560, 470);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        ClientSize = new Size(640, 520);
+        MinimumSize = new Size(640, 520);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(18, 19, 26);
         ForeColor = Color.FromArgb(242, 244, 248);
         Font = new Font("Segoe UI", 9.5f);
+        Padding = new Padding(22, 18, 22, 20);
 
         using Stream? icoStream = Assembly.GetExecutingAssembly().GetManifestResourceStream("nasseq.ico");
         if (icoStream is not null)
@@ -355,77 +358,152 @@ internal sealed class SetupForm : Form
 
         _langBtn = new Button
         {
-            Size = new Size(88, 28),
-            Location = new Point(448, 16),
+            AutoSize = true,
+            MinimumSize = new Size(98, 34),
+            Padding = new Padding(12, 4, 12, 4),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(30, 32, 44),
             ForeColor = Color.FromArgb(226, 232, 240),
-            Cursor = Cursors.Hand
+            Cursor = Cursors.Hand,
+            Anchor = AnchorStyles.Top | AnchorStyles.Right
         };
         _langBtn.FlatAppearance.BorderColor = Color.FromArgb(62, 66, 86);
         _langBtn.Click += (_, _) => { _isAr = !_isAr; ApplyTexts(); };
 
         _titleLbl = new Label
         {
-            Location = new Point(24, 18),
-            Size = new Size(412, 30),
-            Font = new Font("Segoe UI Semibold", 15f),
-            ForeColor = Color.White
+            AutoSize = true,
+            Dock = DockStyle.Top,
+            Font = new Font("Segoe UI Semibold", 15.5f),
+            ForeColor = Color.White,
+            Margin = new Padding(0, 0, 0, 4)
         };
 
         _subLbl = new Label
         {
-            Location = new Point(24, 52),
-            Size = new Size(512, 24),
+            AutoSize = true,
+            Dock = DockStyle.Top,
+            MaximumSize = new Size(470, 0),
             UseMnemonic = false,
             ForeColor = Color.FromArgb(164, 174, 190)
         };
 
+        var titleStack = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            AutoSize = true,
+            Margin = new Padding(0)
+        };
+        titleStack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        titleStack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        titleStack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        titleStack.Controls.Add(_titleLbl, 0, 0);
+        titleStack.Controls.Add(_subLbl, 0, 1);
+
+        var headerRow = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            ColumnCount = 2,
+            RowCount = 1,
+            AutoSize = true,
+            Margin = new Padding(0, 0, 0, 14)
+        };
+        headerRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        headerRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        headerRow.Controls.Add(titleStack, 0, 0);
+        headerRow.Controls.Add(_langBtn, 1, 0);
+
+        _authorLbl = new Label
+        {
+            AutoSize = true,
+            Dock = DockStyle.Fill,
+            UseMnemonic = false,
+            ForeColor = Color.FromArgb(242, 244, 248),
+            Font = new Font("Segoe UI Semibold", 10f),
+            Margin = new Padding(0, 0, 0, 5)
+        };
+        _blogLink = new LinkLabel
+        {
+            AutoSize = true,
+            Dock = DockStyle.Fill,
+            UseMnemonic = false,
+            LinkColor = Color.FromArgb(255, 76, 98),
+            ActiveLinkColor = Color.FromArgb(255, 130, 145),
+            Margin = new Padding(0, 0, 0, 5)
+        };
+        _blogLink.LinkClicked += (_, _) =>
+        {
+            try { Process.Start(new ProcessStartInfo(Program.BlogUrl) { UseShellExecute = true }); } catch { }
+        };
+        _copyrightLbl = new Label
+        {
+            AutoSize = true,
+            Dock = DockStyle.Fill,
+            RightToLeft = RightToLeft.No,
+            ForeColor = Color.FromArgb(156, 168, 184),
+            Font = new Font("Segoe UI", 8.75f)
+        };
+
+        var infoInner = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 3,
+            AutoSize = true
+        };
+        infoInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        infoInner.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        infoInner.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        infoInner.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        infoInner.Controls.Add(_authorLbl, 0, 0);
+        infoInner.Controls.Add(_blogLink, 0, 1);
+        infoInner.Controls.Add(_copyrightLbl, 0, 2);
+
         var infoPanel = new Panel
         {
-            Location = new Point(24, 86),
-            Size = new Size(512, 92),
-            BackColor = Color.FromArgb(26, 28, 38)
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            Padding = new Padding(14, 12, 14, 12),
+            BackColor = Color.FromArgb(26, 28, 38),
+            Margin = new Padding(0, 0, 0, 14)
         };
         infoPanel.Paint += (_, e) =>
         {
             using var pen = new Pen(Color.FromArgb(255, 59, 78, 95), 1.2f);
             e.Graphics.DrawRectangle(pen, 0, 0, infoPanel.Width - 1, infoPanel.Height - 1);
         };
+        infoPanel.Controls.Add(infoInner);
 
-        _authorLbl = new Label { Location = new Point(14, 10), Size = new Size(484, 22), UseMnemonic = false, ForeColor = Color.FromArgb(242, 244, 248), Font = new Font("Segoe UI Semibold", 10f) };
-        _blogLink = new LinkLabel
+        _pathLbl = new Label
         {
-            Location = new Point(14, 35),
-            Size = new Size(484, 22),
-            UseMnemonic = false,
-            LinkColor = Color.FromArgb(255, 76, 98),
-            ActiveLinkColor = Color.FromArgb(255, 130, 145)
+            AutoSize = true,
+            Dock = DockStyle.Top,
+            ForeColor = Color.FromArgb(200, 208, 222),
+            Margin = new Padding(0, 0, 0, 6)
         };
-        _blogLink.LinkClicked += (_, _) =>
-        {
-            try { Process.Start(new ProcessStartInfo(Program.BlogUrl) { UseShellExecute = true }); } catch { }
-        };
-        _copyrightLbl = new Label { Location = new Point(14, 60), Size = new Size(484, 20), ForeColor = Color.FromArgb(150, 160, 176), Font = new Font("Segoe UI", 8.5f) };
-        infoPanel.Controls.AddRange([_authorLbl, _blogLink, _copyrightLbl]);
-
-        _pathLbl = new Label { Location = new Point(24, 192), Size = new Size(512, 20), ForeColor = Color.FromArgb(200, 208, 222) };
         _pathBox = new TextBox
         {
-            Location = new Point(24, 216),
-            Size = new Size(416, 26),
+            Dock = DockStyle.Fill,
+            RightToLeft = RightToLeft.No,
             BackColor = Color.FromArgb(28, 30, 40),
             ForeColor = Color.White,
             BorderStyle = BorderStyle.FixedSingle,
-            Text = string.IsNullOrWhiteSpace(initialDir) ? Program.GetDefaultInstallDir() : initialDir.Trim('"')
+            Font = new Font("Segoe UI", 9.75f),
+            Text = string.IsNullOrWhiteSpace(initialDir) ? Program.GetDefaultInstallDir() : initialDir.Trim('"'),
+            Margin = new Padding(0, 3, 8, 3)
         };
         _browseBtn = new Button
         {
-            Location = new Point(448, 215),
-            Size = new Size(88, 28),
+            AutoSize = true,
+            MinimumSize = new Size(106, 32),
+            Padding = new Padding(12, 4, 12, 4),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(34, 36, 48),
-            ForeColor = Color.White
+            ForeColor = Color.White,
+            Cursor = Cursors.Hand,
+            Margin = new Padding(0)
         };
         _browseBtn.FlatAppearance.BorderColor = Color.FromArgb(62, 66, 86);
         _browseBtn.Click += (_, _) =>
@@ -435,81 +513,130 @@ internal sealed class SetupForm : Form
                 _pathBox.Text = dlg.SelectedPath;
         };
 
+        var pathRow = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            ColumnCount = 2,
+            RowCount = 1,
+            AutoSize = true,
+            Margin = new Padding(0, 0, 0, 12)
+        };
+        pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        pathRow.Controls.Add(_pathBox, 0, 0);
+        pathRow.Controls.Add(_browseBtn, 1, 0);
+
         _chkDesktop = new CheckBox
         {
-            Location = new Point(26, 260),
-            Size = new Size(508, 24),
+            AutoSize = true,
+            Dock = DockStyle.Top,
             Checked = true,
-            ForeColor = Color.FromArgb(236, 240, 246)
+            ForeColor = Color.FromArgb(236, 240, 246),
+            Margin = new Padding(0, 4, 0, 6)
         };
         _chkStartup = new CheckBox
         {
-            Location = new Point(26, 290),
-            Size = new Size(508, 24),
+            AutoSize = true,
+            Dock = DockStyle.Top,
             Checked = true,
-            ForeColor = Color.FromArgb(236, 240, 246)
+            ForeColor = Color.FromArgb(236, 240, 246),
+            Margin = new Padding(0, 2, 0, 10)
         };
 
         _noteLbl = new Label
         {
-            Location = new Point(24, 322),
-            Size = new Size(512, 38),
+            AutoSize = true,
+            Dock = DockStyle.Top,
+            MaximumSize = new Size(580, 0),
             UseMnemonic = false,
             ForeColor = Color.FromArgb(148, 163, 184),
-            Font = new Font("Segoe UI", 8.5f)
+            Font = new Font("Segoe UI", 8.75f),
+            Margin = new Padding(0, 0, 0, 12)
         };
 
         _progress = new ProgressBar
         {
-            Location = new Point(24, 366),
-            Size = new Size(512, 12),
+            Dock = DockStyle.Top,
+            Height = 10,
             Style = ProgressBarStyle.Marquee,
-            Visible = false
+            Visible = false,
+            Margin = new Padding(0, 0, 0, 6)
         };
         _statusLbl = new Label
         {
-            Location = new Point(24, 384),
-            Size = new Size(512, 22),
-            ForeColor = Color.FromArgb(255, 96, 114)
+            AutoSize = true,
+            Dock = DockStyle.Top,
+            MaximumSize = new Size(580, 0),
+            ForeColor = Color.FromArgb(255, 96, 114),
+            Margin = new Padding(0, 0, 0, 8)
         };
 
         _installBtn = new Button
         {
-            Location = new Point(360, 416),
-            Size = new Size(176, 36),
+            Size = new Size(184, 40),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(225, 45, 68),
             ForeColor = Color.White,
             Font = new Font("Segoe UI Semibold", 10f),
-            Cursor = Cursors.Hand
+            Cursor = Cursors.Hand,
+            Margin = new Padding(0)
         };
         _installBtn.FlatAppearance.BorderSize = 0;
         _installBtn.Click += OnInstallClicked;
 
         _cancelBtn = new Button
         {
-            Location = new Point(256, 416),
-            Size = new Size(92, 36),
+            Size = new Size(106, 40),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(32, 34, 46),
             ForeColor = Color.FromArgb(203, 213, 225),
-            Cursor = Cursors.Hand
+            Cursor = Cursors.Hand,
+            Margin = new Padding(10, 0, 10, 0)
         };
         _cancelBtn.FlatAppearance.BorderColor = Color.FromArgb(62, 66, 86);
         _cancelBtn.Click += (_, _) => Close();
 
-        Controls.AddRange([
-            _langBtn, _titleLbl, _subLbl, infoPanel,
-            _pathLbl, _pathBox, _browseBtn,
-            _chkDesktop, _chkStartup, _noteLbl,
-            _progress, _statusLbl, _installBtn, _cancelBtn
-        ]);
+        var btnBar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            AutoSize = true,
+            FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false,
+            Padding = new Padding(0, 8, 0, 0)
+        };
+        btnBar.Controls.Add(_installBtn);
+        btnBar.Controls.Add(_cancelBtn);
+
+        var mainLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 9
+        };
+        mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        for (int i = 0; i < 8; i++)
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+        mainLayout.Controls.Add(headerRow, 0, 0);
+        mainLayout.Controls.Add(infoPanel, 0, 1);
+        mainLayout.Controls.Add(_pathLbl, 0, 2);
+        mainLayout.Controls.Add(pathRow, 0, 3);
+        mainLayout.Controls.Add(_chkDesktop, 0, 4);
+        mainLayout.Controls.Add(_chkStartup, 0, 5);
+        mainLayout.Controls.Add(_noteLbl, 0, 6);
+        mainLayout.Controls.Add(_progress, 0, 7);
+        mainLayout.Controls.Add(_statusLbl, 0, 8);
+
+        Controls.Add(mainLayout);
+        Controls.Add(btnBar);
 
         ApplyTexts();
     }
 
     private void ApplyTexts()
     {
+        SuspendLayout();
         RightToLeft = _isAr ? RightToLeft.Yes : RightToLeft.No;
         RightToLeftLayout = _isAr;
         _langBtn.Text = _isAr ? "English" : "العربية";
@@ -525,9 +652,13 @@ internal sealed class SetupForm : Form
         _blogLink.Text = _isAr
             ? $"المدونة والموقع الرسمي: {Program.BlogUrl}"
             : $"Official Blog & Website: {Program.BlogUrl}";
+        _copyrightLbl.RightToLeft = RightToLeft.No;
+        _copyrightLbl.TextAlign = _isAr ? ContentAlignment.MiddleRight : ContentAlignment.MiddleLeft;
         _copyrightLbl.Text = Program.CopyrightText;
 
         _pathLbl.Text = _isAr ? "مجلد التثبيت:" : "Destination Folder:";
+        _pathBox.RightToLeft = RightToLeft.No;
+        _pathBox.Margin = _isAr ? new Padding(8, 3, 0, 3) : new Padding(0, 3, 8, 3);
         _browseBtn.Text = _isAr ? "تغيير..." : "Browse...";
         _chkDesktop.Text = _isAr ? "إنشاء اختصار على سطح المكتب" : "Create a Desktop shortcut";
         _chkStartup.Text = _isAr ? "تشغيل البرنامج تلقائياً مع تشغيل الحاسوب" : "Launch Nasseq automatically at Windows startup";
@@ -539,6 +670,7 @@ internal sealed class SetupForm : Form
             ? (_isAr ? "تشغيل نسّق الآن" : "Launch Nasseq")
             : (_isAr ? "تثبيت الآن" : "Install Now");
         _cancelBtn.Text = _installed ? (_isAr ? "إغلاق" : "Close") : (_isAr ? "إلغاء" : "Cancel");
+        ResumeLayout(performLayout: true);
     }
 
     private async void OnInstallClicked(object? sender, EventArgs e)

@@ -346,6 +346,19 @@ internal static class AppSettings
         }
     }
 
+    public static void ResetToDefaults()
+    {
+        Current = new AppSettingsData();
+        try
+        {
+            Directory.CreateDirectory(SettingsDir);
+            string tmpPath = SettingsPath + ".tmp";
+            File.WriteAllText(tmpPath, JsonSerializer.Serialize(Current));
+            File.Move(tmpPath, SettingsPath, overwrite: true);
+        }
+        catch { }
+    }
+
     public static void Save(AppLanguage language, GlassThemeId theme)
     {
         Loc.Shared.SetLanguage(language);
