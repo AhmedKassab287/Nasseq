@@ -24,7 +24,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 Copy-Item $payloadZip $portableZip -Force
 
 Write-Output "[3/4] Publishing single-file NasseqSetup.exe installer..."
-& $dotnet publish (Join-Path $root "Installer\NasseqSetup.csproj") -c Release -o $installerOut
+& $dotnet publish (Join-Path $root "Installer\NasseqSetup.csproj") -c Release -p:Platform=x64 -o $installerOut
 if ($LASTEXITCODE -ne 0) { throw "NasseqSetup publish failed" }
 
 # Clean intermediate payload.zip (now embedded inside NasseqSetup.exe!)

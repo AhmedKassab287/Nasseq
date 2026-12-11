@@ -28,7 +28,7 @@ internal static class Program
     private const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Nasseq";
 
     [STAThread]
-    private static void Main(string[] args)
+    private static int Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
 
@@ -39,20 +39,19 @@ internal static class Program
         string? dirArg = ParseStringArg(args, "/DIR=");
 
         if (isUninstall)
-        {
-            RunUninstall(dirArg);
-            return;
-        }
+            return RunUninstall(dirArg);
 
-        if (isUpdate && silent)
+        if (silent)
         {
             string targetDir = string.IsNullOrWhiteSpace(dirArg) ? GetDefaultInstallDir() : dirArg.Trim('"');
-            RunSilentUpdate(targetDir, waitPid);
-            return;
+            return isUpdate
+                ? RunSilentUpdate(targetDir, waitPid)
+                : RunSilentInstall(targetDir, waitPid);
         }
 
         using var form = new SetupForm(dirArg);
         Application.Run(form);
+        return 0;
     }
 
     internal static string GetDefaultInstallDir() =>
@@ -164,20 +163,44 @@ internal static class Program
         uninst.SetValue("NoRepair", 1, RegistryValueKind.DWord);
     }
 
-    private static void RunSilentUpdate(string installDir, int waitPid)
+    private static int RunSilentInstall(string installDir, int waitPid)
+    {
+        try
+        {
+            StopRunningNasseq(waitPid);
+            ExtractPayloadAndRegister(
+                installDir,
+                createDesktopShortcut: false,
+                enableStartup: false,
+                preserveExistingStartup: true);
+            return File.Exists(Path.Combine(installDir, "Nasseq.exe")) ? 0 : 1;
+        }
+        catch
+        {
+            return 1;
+        }
+    }
+
+    private static int RunSilentUpdate(string installDir, int waitPid)
     {
         try
         {
             StopRunningNasseq(waitPid);
             ExtractPayloadAndRegister(installDir, createDesktopShortcut: false, enableStartup: false, preserveExistingStartup: true);
             string exePath = Path.Combine(installDir, "Nasseq.exe");
-            if (File.Exists(exePath))
-                Process.Start(new ProcessStartInfo(exePath) { UseShellExecute = true, WorkingDirectory = installDir });
+            if (!File.Exists(exePath))
+                return 1;
+
+            Process.Start(new ProcessStartInfo(exePath) { UseShellExecute = true, WorkingDirectory = installDir });
+            return 0;
         }
-        catch { }
+        catch
+        {
+            return 1;
+        }
     }
 
-    private static void RunUninstall(string? dirArg)
+    private static int RunUninstall(string? dirArg)
     {
         bool ar = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.Equals("ar", StringComparison.OrdinalIgnoreCase);
         string title = ar ? "إزالة تثبيت نسّق" : "Uninstall Nasseq";
@@ -185,7 +208,7 @@ internal static class Program
             ? "هل تريد إزالة برنامج نسّق من الجهاز؟\n\nسيتم الاحتفاظ بملف إعداداتك الشخصية في AppData\\Local\\Nasseq."
             : "Uninstall Nasseq from your computer?\n\nYour personal settings in AppData\\Local\\Nasseq will be kept safe.";
         if (MessageBox.Show(msg, title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
-            return;
+            return 0;
 
         string installDir = !string.IsNullOrWhiteSpace(dirArg)
             ? dirArg.Trim('"')
@@ -225,6 +248,7 @@ internal static class Program
         MessageBox.Show(
             ar ? "تمت إزالة نسّق بنجاح مع الحفاظ على إعداداتك." : "Nasseq has been uninstalled (your settings were preserved).",
             title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return 0;
     }
 
     private static void CreateShortcut(string shortcutPath, string targetExe, string workingDir, string description)
