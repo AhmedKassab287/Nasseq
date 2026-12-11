@@ -10,7 +10,7 @@
   <Identity
     Name="AhmedKassab.Nasseq"
     Publisher="CN=3223B7D7-BFC7-427E-9A00-AE73A217FA75"
-    Version="1.0.3.0" />
+    Version="1.0.4.0" />
 
   <mp:PhoneIdentity PhoneProductId="d8e4b6c1-4a7f-4e92-9f44-2c8a1f6d9b30" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
